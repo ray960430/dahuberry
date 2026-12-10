@@ -2,23 +2,30 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#fff9fa"><meta name="description" content="苗栗大湖草莓季行前規劃：天氣情境、草莓園篩選、品種挑選與交通參考。示範資訊請出發前確認。">
+  <meta name="theme-color" content="#fff9fa"><meta name="description" content="苗栗大湖草莓季行前規劃：草莓園資訊、品種圖鑑、採果指南與交通方式。">
   <title>{% block title %}大湖莓好生活｜採莓行前規劃{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
   <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
 </head>
-<body>
+<body data-page="{{ request.endpoint }}">
 <a class="skip-link" href="#main">跳到主要內容</a>
 <header class="site-header"><div class="nav-wrap">
   <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">莓</span><span>苗栗大湖<span class="brand-sub">莓好生活合作社</span></span></a>
   <button class="menu-toggle" aria-label="開啟導覽選單" aria-expanded="false">☰</button>
   <nav class="main-nav" aria-label="主要導覽">
-    <a href="{{ url_for('weather') }}" {% if request.endpoint=='weather' %}aria-current="page"{% endif %}>出發前必看</a>
-    <a href="{{ url_for('farms') }}" {% if request.endpoint=='farms' %}aria-current="page"{% endif %}>找草莓園</a>
-    <a href="{{ url_for('guide') }}" {% if request.endpoint=='guide' %}aria-current="page"{% endif %}>品種與採果</a>
-    <a href="{{ url_for('traffic') }}" {% if request.endpoint=='traffic' %}aria-current="page"{% endif %}>交通順遊</a>
+    <a href="{{ url_for('weather') }}" {% if request.endpoint=='weather' %}aria-current="page"{% endif %}>01 出發前必看</a>
+    <a href="{{ url_for('farms') }}" {% if request.endpoint=='farms' %}aria-current="page"{% endif %}>02 找草莓園</a>
+    <a href="{{ url_for('guide') }}" {% if request.endpoint=='guide' %}aria-current="page"{% endif %}>03 品種與採果</a>
+    <a href="{{ url_for('traffic') }}" {% if request.endpoint=='traffic' %}aria-current="page"{% endif %}>04 交通指南</a>
   </nav>
 </div></header>
 <main id="main">{% block content %}{% endblock %}</main>
-<footer class="site-footer"><div class="container footer-grid"><div><a class="brand footer-brand" href="{{ url_for('index') }}"><span class="brand-mark">莓</span><span>苗栗大湖<span class="brand-sub">莓好生活合作社</span></span></a><p>一份把初訪行前大小事放在一起的草莓季提案。</p></div><div><strong>資訊說明</strong><p>本網站為「苗栗大湖莓好生活合作社（模擬委託單位）」企畫提案作品。園區名稱、營業狀態、價格、電話、粉專與交通資訊均為示範／參考資料，不代表即時或官方公告。出發前請向園區與相關單位確認；果況及時價以現場公告為準。</p><small>天氣參考：中央氣象署公開資訊（本網站未連線即時資料）。交通與產地資訊：行前規劃參考，請以主管機關與營運單位公告為準。</small></div></div></footer>
+<button class="mascot-trigger" id="mascot-trigger" aria-controls="mascot-card" aria-expanded="false"><span class="mascot-avatar"><img src="{{ url_for('static', filename='images/mascot/meijie.jpeg') }}" alt=""></span><span>莓姐帶路 <b>✨</b></span></button>
+<section class="mascot-card" id="mascot-card" role="dialog" aria-labelledby="mascot-title" aria-describedby="mascot-tip" hidden>
+  <button class="mascot-close" id="mascot-close" aria-label="關閉莓姐導覽">×</button>
+  <div class="mascot-card-head"><img src="{{ url_for('static', filename='images/mascot/meijie.jpeg') }}" alt="莓姐"><div><span class="eyebrow">MEI-JIE GUIDE</span><h2 id="mascot-title">嗨，我是莓姐！</h2></div></div>
+  <p id="mascot-tip">跟著我一起安排大湖採莓行程吧。</p>
+  <nav class="mascot-links" aria-label="莓姐快速導覽"><a href="{{ url_for('weather') }}">01 出發前看天氣 <span>↗</span></a><a href="{{ url_for('farms') }}">02 找對草莓園 <span>↗</span></a><a href="{{ url_for('guide') }}">03 品種與採果禮儀 <span>↗</span></a><a href="{{ url_for('traffic') }}">04 雙鐵與公車轉乘 <span>↗</span></a></nav>
+</section>
+<footer class="site-footer"><div class="container footer-grid"><div><a class="brand footer-brand" href="{{ url_for('index') }}"><span class="brand-mark">莓</span><span>苗栗大湖<span class="brand-sub">莓好生活合作社</span></span></a><p>一起規劃輕鬆自在的大湖採莓行程。</p></div>{% if request.endpoint == 'index' %}<div><strong>服務資訊</strong><p>模擬委託單位：苗栗大湖莓好生活合作社</p><p>各園區實際開園狀況、當日果量與每台斤時價，仍以現場及官方粉專公告為準。</p></div>{% endif %}</div></footer>
 </body></html>

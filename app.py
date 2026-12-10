@@ -1,9 +1,8 @@
-"""Miaoli Dahu strawberry trip planner — demo Flask application."""
+"""Miaoli Dahu strawberry trip planner."""
 from __future__ import annotations
 
 import json
 import os
-from datetime import date
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template
@@ -14,6 +13,11 @@ app = Flask(__name__)
 
 def load_farms():
     with (BASE_DIR / "data" / "farms.json").open(encoding="utf-8") as f:
+        return json.load(f)
+
+
+def load_varieties():
+    with (BASE_DIR / "data" / "varieties.json").open(encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -34,7 +38,7 @@ def farms():
 
 @app.get("/guide")
 def guide():
-    return render_template("guide.html")
+    return render_template("guide.html", varieties=load_varieties())
 
 
 @app.get("/traffic")
@@ -44,29 +48,7 @@ def traffic():
 
 @app.get("/api/farms")
 def farms_api():
-    return jsonify({"demo": True, "farms": load_farms()})
-
-
-@app.get("/api/weather")
-def weather_api():
-    """Return demo weather by default; CWA integration can be added with CWA_API_KEY."""
-    return jsonify({
-        "source": "seasonal_demo",
-        "is_live": False,
-        "notice": "示範情境，非即時氣象資料；出發前請查中央氣象署公告。",
-        "location": "苗栗縣大湖鄉",
-        "updated_at": date.today().isoformat(),
-        "current": {"condition": "多雲示範", "temperature_c": 19, "rain_chance": 30, "humidity": 76},
-        "week": [
-            {"day": "今天", "condition": "多雲", "high": 22, "low": 16, "rain": 30},
-            {"day": "週二", "condition": "晴時多雲", "high": 23, "low": 16, "rain": 20},
-            {"day": "週三", "condition": "短暫雨", "high": 21, "low": 17, "rain": 50},
-            {"day": "週四", "condition": "多雲", "high": 22, "low": 16, "rain": 30},
-            {"day": "週五", "condition": "晴時多雲", "high": 24, "low": 16, "rain": 20},
-            {"day": "週六", "condition": "局部雨", "high": 22, "low": 17, "rain": 40},
-            {"day": "週日", "condition": "多雲", "high": 23, "low": 17, "rain": 30},
-        ],
-    })
+    return jsonify({"farms": load_farms()})
 
 
 @app.get("/health")
