@@ -1,0 +1,42 @@
+{
+  "good": {
+    "title": "可以留意的狀態",
+    "subtitle": "挑選新鮮、美味草莓的 4 大觀察重點",
+    "cards": [
+      {"image": "good-color.jpeg", "title": "01 顏色均勻、有自然光澤", "detail": "全果鮮紅亮麗、帶有自然光澤感。"},
+      {"image": "good-calyx.jpeg", "title": "02 蒂頭翠綠、挺立", "detail": "葉片鮮綠挺拔、不枯黃萎縮。"},
+      {"image": "good-seeds.jpeg", "title": "03 果實飽滿，表面乾爽完整", "detail": "果肉緊實豐滿，乾爽無壓傷出水。"},
+      {"image": "good-size.jpeg", "title": "04 依當季風味挑選成熟度", "detail": "著色充足適期採收，散發自然果香。"}
+    ]
+  },
+  "avoid": {
+    "title": "建議避開的狀態",
+    "subtitle": "避免挑選不新鮮、未熟或受損草莓的 4 大重點",
+    "cards": [
+      {"image": "avoid-unripe.jpeg", "title": "01 蒂頭周圍仍大片青白", "detail": "成熟度不足，果酸味偏重、甜度低。"},
+      {"image": "avoid-dry-calyx.jpeg", "title": "02 蒂頭枯黃或萎縮", "detail": "存放時間過長，水分與新鮮度流失。"},
+      {"image": "avoid-bruised.jpeg", "title": "03 表皮暗沉、軟爛或出水", "detail": "果實受壓傷變質，易腐壞且不耐放。"},
+      {"image": "avoid-mold.jpeg", "title": "04 有蟲咬、白色霉斑或異味", "detail": "發霉或遭蟲咬，已變質切勿購買食用。"}
+    ]
+  },
+  "etiquette": {
+    "title": "採果小禮儀與保存",
+    "subtitle": "採摘與保存 4 大守則・體驗自然也愛護果園",
+    "cards": [
+      {"image": "etiquette-cut.jpeg", "title": "01 輕拿輕放", "detail": "依園區提供的方式採摘，避免捏壓果肉或拉扯植株；需要剪刀時請使用園方提供的工具。"},
+      {"image": "etiquette-flower.jpeg", "title": "02 愛護花朵", "detail": "不要碰觸或摘除花朵、幼果，並沿指定動線行走，不跨越畦面。"},
+      {"image": "etiquette-no-eat.jpeg", "title": "03 採前先問", "detail": "入園前確認計價方式、容器重量、可採範圍與是否可試吃，並遵守園方規定。"},
+      {"image": "etiquette-basket.jpeg", "title": "04 回家再清洗", "detail": "吃多少洗多少；未洗果實保持乾燥、蒂頭朝下單層冷藏，儘早食用。"}
+    ]
+  },
+  "care": {
+    "title": "帶回家後的清洗與保存",
+    "subtitle": "清洗、瀝乾與冷藏分裝，延續草莓的新鮮風味",
+    "cards": [
+      {"image": "care-gentle-wash.jpeg", "title": "01 吃多少洗多少", "detail": "草莓碰水後較不耐放，準備食用時再清洗。"},
+      {"image": "care-keep-calyx.jpeg", "title": "02 先洗再去蒂", "detail": "保留蒂頭，用流動清水輕柔沖洗，不加鹽、不搓揉；洗好後再去蒂。"},
+      {"image": "care-single-layer.jpeg", "title": "03 乾燥後冷藏", "detail": "未清洗的草莓保持乾燥，蒂頭朝下單層平鋪於廚房紙巾上冷藏。"},
+      {"image": "care-freeze.jpeg", "title": "04 儘早享用", "detail": "草莓成熟後風味最好，建議冷藏並於一至兩日內食用。"}
+    ]
+  }
+}

@@ -6,6 +6,48 @@ document.addEventListener('DOMContentLoaded', () => {
     menu.setAttribute('aria-expanded', String(open));
   });
 
+  document.querySelectorAll('[data-disclosure-scope]').forEach(scope => {
+    const cards = [...scope.querySelectorAll('.disclosure-card')];
+    const section = scope.closest('section');
+    const expandAllButton = section?.querySelector('[data-disclosure-all]');
+
+    function setExpanded(card, expanded) {
+      const trigger = card.querySelector('.disclosure-trigger');
+      const panel = card.querySelector('.disclosure-panel');
+      if (!trigger || !panel) return;
+      card.classList.toggle('is-expanded', expanded);
+      trigger.setAttribute('aria-expanded', String(expanded));
+      trigger.setAttribute('aria-label', `${expanded ? '收合' : '展開'}${trigger.dataset.itemLabel || trigger.textContent.trim()}`);
+      panel.setAttribute('aria-hidden', String(!expanded));
+      panel.inert = !expanded;
+    }
+
+    function refreshExpandAllLabel() {
+      if (!expandAllButton) return;
+      const allExpanded = cards.length > 0 && cards.every(card => card.classList.contains('is-expanded'));
+      expandAllButton.textContent = allExpanded ? '全部收合' : '全部展開';
+      expandAllButton.setAttribute('aria-expanded', String(allExpanded));
+    }
+
+    cards.forEach(card => {
+      const trigger = card.querySelector('.disclosure-trigger');
+      if (trigger) {
+        trigger.dataset.itemLabel = trigger.getAttribute('aria-label')?.replace(/^展開/, '') || trigger.textContent.trim();
+        trigger.addEventListener('click', () => {
+          setExpanded(card, trigger.getAttribute('aria-expanded') !== 'true');
+          refreshExpandAllLabel();
+        });
+      }
+    });
+
+    expandAllButton?.addEventListener('click', () => {
+      const expand = !cards.every(card => card.classList.contains('is-expanded'));
+      cards.forEach(card => setExpanded(card, expand));
+      refreshExpandAllLabel();
+    });
+    refreshExpandAllLabel();
+  });
+
   const form = document.querySelector('#trip-planner');
   const result = document.querySelector('#trip-result');
   if (form && result) {
@@ -26,7 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (weather === 'after-rain') tips.push('連日降雨後先確認果況，可優先挑選溫室遮蔽或鋪設防水布、稻殼的高架園區。');
       if (weather === 'sunny') tips.push('晴天做好防曬與補水，攜帶淺盒或保冷袋減少草莓擠壓。');
       if (weekend) tips.push('出發日期落在週末，建議先確認預約規定、交通與停車安排。');
-      result.innerHTML = `<span class="feature-icon">🧭</span><span class="eyebrow">YOUR TRIP NOTES</span><h3>${dateValue.toLocaleDateString('zh-TW')} 行前提醒</h3><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul><a class="button button-primary" href="/farms#farm-grid">依條件找園區 →</a>`;
+      result.innerHTML = `<span class="feature-icon">🧭</span><span class="eyebrow">YOUR TRIP NOTES</span><h3>${dateValue.toLocaleDateString('zh-TW')} 行前提醒</h3><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul><a class="button button-primary has-meijie" href="/farms#farm-grid">依條件找園區 →<img class="button-mascot" src="${form.dataset.meijiePoint}" alt="" aria-hidden="true"></a>`;
     });
   }
 

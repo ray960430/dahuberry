@@ -1,7 +1,51 @@
-{% extends 'base.html' %}{% block title %}03 品種與採果指南｜大湖莓好生活{% endblock %}{% block content %}
+{% extends 'base.html' %}
+{% block title %}03 品種與採果指南｜大湖莓好生活{% endblock %}
+{% macro small_guide_card(card, prefix, index) %}
+<article class="disclosure-card guide-card">
+  <img class="guide-card-image" src="{{ url_for('static', filename='images/guide/' ~ card.image) }}" alt="{{ card.title }}圖解" loading="lazy">
+  <button class="disclosure-trigger" type="button" aria-expanded="false" aria-controls="{{ prefix }}-{{ index }}" aria-label="展開{{ card.title }}">
+    <span class="disclosure-title">{{ card.title }}</span><span class="disclosure-plus" aria-hidden="true"></span>
+  </button>
+  <div class="disclosure-panel" id="{{ prefix }}-{{ index }}" aria-hidden="true" inert><div class="disclosure-inner"><p>{{ card.detail }}</p></div></div>
+</article>
+{% endmacro %}
+{% block content %}
 <section class="page-hero"><div class="container"><span class="eyebrow">03 / STRAWBERRY GUIDE</span><h1>九種草莓，從外觀到風味一次認識</h1><p>看懂果形、果色與香氣，挑到最合自己喜好的草莓。</p></div></section>
-<section class="section container"><div class="section-heading"><div><span class="eyebrow">NINE VARIETIES</span><h2>草莓品種圖鑑</h2></div><p>每張卡片依外觀特徵、口感與香氣、產區與提醒整理。</p></div><div class="variety-grid">
-{% for variety in varieties %}<article class="variety-card" data-mascot-tip="{{ variety.name }}。{{ variety.origin }}"><img class="variety-image" src="{{ url_for('static', filename='images/varieties/' ~ variety.image) }}" alt="{{ variety.name }}草莓外觀" loading="lazy"><div class="variety-content"><span class="eyebrow">VARIETY {{ '%02d'|format(loop.index) }}</span><h3>{{ variety.name }}</h3><ul class="variety-facts"><li><strong>外觀特徵</strong><span>{{ variety.appearance }}</span></li><li><strong>口感與香氣</strong><span>{{ variety.flavor }}</span></li><li><strong>產區與提醒</strong><span>{{ variety.origin }}</span></li></ul></div></article>{% endfor %}
+
+<section class="section container guide-main-section">
+  <div class="section-heading disclosure-heading"><div><span class="eyebrow">NINE VARIETIES</span><h2>草莓品種圖鑑</h2><p>先看圖和品種定位，點開卡片標題查看完整特徵、風味與產區資訊。</p></div><button class="expand-all" type="button" data-disclosure-all>全部展開</button></div>
+  <div class="variety-grid" data-disclosure-scope>
+  {% for variety in varieties %}
+    {% set title_parts = variety.name.split('（', 1) %}
+    {% set card_id = 'variety-detail-' ~ loop.index %}
+    <article class="disclosure-card variety-card" data-mascot-tip="{{ variety.name }}。{{ variety.origin }}">
+      <img class="variety-image" src="{{ url_for('static', filename='images/varieties/' ~ variety.image) }}" alt="{{ variety.name }}草莓外觀" loading="lazy">
+      <button class="disclosure-trigger variety-trigger" type="button" aria-expanded="false" aria-controls="{{ card_id }}" aria-label="展開{{ variety.name }}">
+        <span class="variety-title"><strong>{{ title_parts[0] }}</strong><small>{{ title_parts[1].rstrip('）') if title_parts|length > 1 else '' }}</small></span><span class="disclosure-plus" aria-hidden="true"></span>
+      </button>
+      <div class="disclosure-panel" id="{{ card_id }}" aria-hidden="true" inert><div class="disclosure-inner"><ul class="variety-facts"><li><strong>外觀特徵</strong><span>{{ variety.appearance }}</span></li><li><strong>口感與香氣</strong><span>{{ variety.flavor }}</span></li><li><strong>產區與提醒</strong><span>{{ variety.origin }}</span></li></ul></div></div>
+    </article>
+  {% endfor %}
+  </div>
+</section>
+
+<section class="section section-tint"><div class="container">
+  <div class="section-heading"><div><span class="eyebrow">PICK WITH CARE</span><h2>挑果與採果指南</h2></div><p>每張圖解都可單獨展開，依序掌握挑果、採摘與園區禮儀。</p></div>
+  {% for group_name in ['good', 'avoid', 'etiquette'] %}
+    {% set group = guide_groups[group_name] %}
+    <section class="guide-subsection">
+      <div class="disclosure-heading subsection-heading"><div><h3>{{ group.title }}</h3><p>{{ group.subtitle }}</p></div><button class="expand-all" type="button" data-disclosure-all>全部展開</button></div>
+      <div class="guide-card-grid" data-disclosure-scope>
+      {% for card in group.cards %}{{ small_guide_card(card, group_name ~ '-card', loop.index) }}{% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+  <aside class="guide-callout" data-mascot-tip="戀香草莓蒂頭旁的微白留白是品種特徵，不是沒有成熟；採果時也要愛護花朵與幼果。"><img src="{{ url_for('static', filename='images/mascot/meijie.jpeg') }}" alt="莓姐"><p>莓姐小提醒：戀香草莓蒂頭微白是天生的，不是沒熟喔！採果時也別碰傷花朵和幼果。</p></aside>
 </div></section>
-<section class="section section-tint"><div class="container"><div class="section-heading"><div><span class="eyebrow">PICK WITH CARE</span><h2>挑果與採果四格指南</h2></div><p>採果前快速看看果實狀態與現場禮儀。</p></div><div class="guide-image-grid"><article class="guide-image-card" data-mascot-tip="挑果時看整體色澤、蒂頭狀態與果面完整度。"><img src="{{ url_for('static', filename='images/guide/good-fruit.jpeg') }}" alt="好果特徵四格圖解" loading="lazy"><h3>可以留意的狀態</h3><p>顏色均勻有光澤、蒂頭翠綠挺立，果實飽滿且表面乾爽完整。</p></article><article class="guide-image-card" data-mascot-tip="避免選擇軟爛出水或帶有霉斑的果實。"><img src="{{ url_for('static', filename='images/guide/avoid-fruit.jpeg') }}" alt="NG 果實四格圖解" loading="lazy"><h3>建議避開的狀態</h3><p>留意大片青白、蒂頭枯黃、果面軟爛出水、蟲咬或白色霉斑。</p></article><article class="guide-image-card" data-mascot-tip="白色草莓花會繼續結果，採果時不要剪除或碰傷花朵。"><img src="{{ url_for('static', filename='images/guide/etiquette-storage.jpeg') }}" alt="採果禮儀與草莓保存四格圖解" loading="lazy"><h3>採果小禮儀與保存</h3><p>輕拿輕放、遵循園區動線、不要摘花；草莓回家後吃多少再洗多少。</p></article></div><aside class="guide-callout" data-mascot-tip="戀香草莓蒂頭旁的微白留白是品種特徵，不是沒有成熟。"><img src="{{ url_for('static', filename='images/mascot/meijie.jpeg') }}" alt="莓姐"><p>莓姐小提醒：戀香草莓蒂頭微白是天生的，不是沒熟喔！</p></aside></div></section>
-<section class="section container"><div class="section-heading"><div><span class="eyebrow">FRESH AT HOME</span><h2>帶回家後的清洗與保存</h2></div></div><div class="steps-grid"><article class="step-card"><span>01</span><h3>吃多少洗多少</h3><p>草莓碰水後較不耐放，準備食用時再清洗。</p></article><article class="step-card"><span>02</span><h3>先洗再去蒂</h3><p>保留蒂頭，用流動清水輕柔沖洗，不加鹽、不搓揉；洗好後再去蒂。</p></article><article class="step-card"><span>03</span><h3>乾燥後冷藏</h3><p>未清洗的草莓保持乾燥，蒂頭朝下單層平鋪於廚房紙巾上冷藏。</p></article><article class="step-card"><span>04</span><h3>儘早享用</h3><p>草莓成熟後風味最好，建議冷藏並於一至兩日內食用。</p></article></div></section>{% endblock %}
+
+<section class="section container"><div class="section-heading"><div><span class="eyebrow">FRESH AT HOME</span><h2>帶回家後的清洗與保存</h2><p>洗多少、怎麼放都能分卡片展開，方便回家時快速查找。</p></div></div>
+  {% set group = guide_groups['care'] %}
+  <div class="disclosure-heading subsection-heading"><div><h3>{{ group.subtitle }}</h3></div><button class="expand-all" type="button" data-disclosure-all>全部展開</button></div>
+  <div class="guide-card-grid" data-disclosure-scope>{% for card in group.cards %}{{ small_guide_card(card, 'care-card', loop.index) }}{% endfor %}</div>
+</section>
+{% endblock %}

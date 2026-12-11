@@ -10,9 +10,10 @@ requirements.txt
 templates/       首頁與四個功能頁
 static/css/      RWD 共用樣式
 static/js/       導覽、採果試算、園區篩選、交通分頁、莓姐互動
-static/images/   草莓品種、採果指南與莓姐圖像
+static/images/   9 張品種圖、16 張指南圖與 4 張莓姐圖像
 data/farms.json       八座草莓園資料
 data/varieties.json   九種草莓圖鑑
+data/guide_cards.json 16 張單格指南的文案與排序
 ```
 
 ## 本機啟動
@@ -25,6 +26,8 @@ python app.py
 ```
 
 開啟 <http://127.0.0.1:5000>。健康檢查：`/health`；園區 JSON：`/api/farms`。
+
+品種與 16 張圖解卡可各自展開，也提供分區全部展開／收合；首頁 FAQ 可逐題查看莓姐的詳細回答。
 
 ## GitHub 與 Render
 

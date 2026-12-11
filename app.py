@@ -21,6 +21,11 @@ def load_varieties():
         return json.load(f)
 
 
+def load_guide_cards():
+    with (BASE_DIR / "data" / "guide_cards.json").open(encoding="utf-8") as f:
+        return json.load(f)
+
+
 @app.get("/")
 def index():
     return render_template("index.html")
@@ -38,7 +43,11 @@ def farms():
 
 @app.get("/guide")
 def guide():
-    return render_template("guide.html", varieties=load_varieties())
+    return render_template(
+        "guide.html",
+        varieties=load_varieties(),
+        guide_groups=load_guide_cards(),
+    )
 
 
 @app.get("/traffic")

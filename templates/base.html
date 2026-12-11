@@ -13,6 +13,7 @@
   <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">莓</span><span>苗栗大湖<span class="brand-sub">莓好生活合作社</span></span></a>
   <button class="menu-toggle" aria-label="開啟導覽選單" aria-expanded="false">☰</button>
   <nav class="main-nav" aria-label="主要導覽">
+    <a href="{{ url_for('index') }}" {% if request.endpoint=='index' %}aria-current="page"{% endif %}>00 回到首頁</a>
     <a href="{{ url_for('weather') }}" {% if request.endpoint=='weather' %}aria-current="page"{% endif %}>01 出發前必看</a>
     <a href="{{ url_for('farms') }}" {% if request.endpoint=='farms' %}aria-current="page"{% endif %}>02 找草莓園</a>
     <a href="{{ url_for('guide') }}" {% if request.endpoint=='guide' %}aria-current="page"{% endif %}>03 品種與採果</a>
