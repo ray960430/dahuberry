@@ -7,8 +7,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const farmButtons = [...planner.querySelectorAll('[data-farm-id]')];
     const directionButtons = [...planner.querySelectorAll('[data-trip-direction]')];
     const answer = planner.querySelector('#planner-answer-body');
+    const pickerTitle = planner.querySelector('#farm-picker-title');
+    const plannerHelp = planner.querySelector('#planner-direction-help');
     const status = planner.querySelector('#planner-data-status');
     const related = planner.querySelector('#planner-related-routes');
+    const allRouteStations = planner.querySelector('#all-route-stations');
     const updated = planner.querySelector('#planner-updated-at');
     const refreshButton = planner.querySelector('#planner-refresh');
     let plannerData = null;
@@ -32,42 +35,70 @@ document.addEventListener('DOMContentLoaded', () => {
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${stop.position.lat},${stop.position.lon}`)}`
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${stop.name} 苗栗`)}`;
     const routeTypeLabel = (route, stops = []) => route.type === 'live'
-      ? (stops.some(stop => stop.eta) ? '● 即時到站' : '即時預估暫缺')
+      ? (stops.some(stop => stop.source !== 'route_catalog' && stop.eta && !String(stop.eta).startsWith('目前無即時')) ? '● 即時到站' : '即時預估暫缺')
       : '時刻表';
     const routeStopList = route => route.directions?.[routeDirectionMap[route.code]?.[selectedDirection] ?? 0] || [];
+    const mapsSearch = position => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${position.lat},${position.lon}`)}`;
+    const walkingMap = (origin, destination) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${origin.lat},${origin.lon}`)}&destination=${encodeURIComponent(`${destination.lat},${destination.lon}`)}&travelmode=walking`;
+    function getDeparture(route, directionIndex) {
+      const fromApi = route.schedule?.[directionIndex];
+      const fromStatic = plannerData.static_schedules?.[route.code]?.directions?.[String(directionIndex)];
+      const dayType = ['Sat','Sun'].includes(new Intl.DateTimeFormat('en-US', {timeZone:'Asia/Taipei', weekday:'short'}).format(new Date())) ? 'holiday' : 'weekday';
+      const apiDepartures = fromApi?.[dayType] || [];
+      const staticDepartures = fromStatic?.[dayType] || [];
+      const departures = apiDepartures.length ? apiDepartures : staticDepartures.map(time => ({time, station:fromStatic?.departure_stop}));
+      const now = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Taipei', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).format(new Date());
+      const next = departures.find(item => item.time >= now);
+      return {origin:departures[0]?.station || fromStatic?.departure_stop || '發車站待確認', first:departures[0]?.time, last:departures.at(-1)?.time, next:next?.time, ended:departures.length > 0 && !next, dayType, service:fromStatic?.service_days || (apiDepartures.length ? '依 TDX 班表行駛日' : '待官方班表確認')};
+    }
 
     function renderPlanner() {
       if (!plannerData) return;
       const farm = farmButtons.find(button => button.dataset.farmId === selectedFarm);
       const farmName = farm?.textContent.trim() || '所選草莓園';
-      const coordinatesAvailable = plannerData.farms?.find(item => item.id === selectedFarm)?.position;
+      const recommendation = plannerData.recommendations?.[selectedFarm]?.[selectedDirection];
       const directionText = selectedDirection === 'outbound' ? '下車' : '上車';
+      if (pickerTitle) pickerTitle.textContent = selectedDirection === 'outbound' ? '你要去哪一座草莓園？' : '你要從哪一座草莓園回程？';
+      if (plannerHelp) plannerHelp.textContent = selectedDirection === 'outbound' ? '選園區後查看去程下車站與可搭路線。' : '選園區後查看回程上車站與可搭路線。';
       const statusText = plannerData.has_tdx ? '已取得路線資料' : 'TDX 目前無法連線';
       status.textContent = statusText;
       const routeRows = (plannerData.routes || []).map(route => {
         const stops = routeStopList(route);
         return {route, stops};
       });
-      answer.innerHTML = `<div class="planner-answer-farm"><span>目前選擇</span><strong>${safe(farmName)}</strong><span>${selectedDirection === 'outbound' ? '我要去草莓園' : '我要從草莓園回程'}</span></div>
-        <div class="planner-station-answer"><span class="route-number">推薦${directionText}站</span><h3>園區與站牌座標尚未完成核實</h3>
-        <p>${coordinatesAvailable ? '目前沒有對應的方向性站牌資料。' : '網站既有園區資料沒有經緯度，因此暫不能可靠計算最近站、直線距離、備選站或站牌至園區步行導航。'}</p>
-        <p class="planner-honesty">不以推測座標或站名距離代替實際資料。可先查看下方 TDX 站序與官方路線資訊。</p>
-        <div class="planner-answer-routes">${routeRows.map(({route, stops}) => `<span class="route-chip"><strong>${safe(route.code)}</strong> ${routeTypeLabel(route, stops)}</span>`).join('') || '<span>路線 API 暫時無資料</span>'}</div>
-        <a class="button button-outline" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(farmName)}" target="_blank" rel="noopener noreferrer">搜尋草莓園位置 ↗</a>
-        </div>`;
-      related.innerHTML = routeRows.length ? routeRows.map(({route, stops}) => {
+      const relatedCodes = new Set(recommendation?.routes || []);
+      const relatedRows = routeRows.filter(({route}) => relatedCodes.has(route.code));
+      const farmPosition = plannerData.farms?.find(item => item.id === selectedFarm)?.position;
+      const recommendationContent = recommendation ? `<h3>${safe(recommendation.name)}</h3><p>${safe(recommendation.distance_label)}｜經過路線：${recommendation.routes.map(safe).join('、')}</p>
+          <div class="planner-answer-routes">${recommendation.routes.map(code => { const row = routeRows.find(item => item.route.code === code); return row ? `<span class="route-chip"><strong>${safe(code)}</strong> ${routeTypeLabel(row.route,row.stops)}</span>` : ''; }).join('')}</div>
+          ${recommendation.routes.map(code => { const row=routeRows.find(item=>item.route.code===code); const stopEta=recommendation.etas?.[code]; if (!row) return ''; if (row.route.type==='schedule') { const dep=getDeparture(row.route,routeDirectionMap[code]?.[selectedDirection]??0); return `<p class="planner-next">${dep.next ? `下一班：${safe(dep.origin)}發車 ${safe(dep.next)}` : dep.ended ? '今日末班已過' : `班次尚未核實，請查看 ${safe(dep.origin)} 官方時刻表`}<small>${dep.first ? `首班 ${safe(dep.first)}／末班 ${safe(dep.last)}；` : ''}${safe(dep.service)}</small></p>`; } return `<p class="planner-next">${safe(stopEta || '目前無即時預估')}<small>到站預估以 TDX 回傳為準</small></p>`; }).join('')}
+          ${recommendation.alternative ? `<p class="planner-alternative">備選站點：${safe(recommendation.alternative.name)}（直線距離約 ${recommendation.alternative.distance_m} 公尺；主要差異為距離及可搭路線）。</p>` : '<p class="planner-alternative">目前沒有第二個具核實座標的備選站點。</p>'}
+          <div class="planner-map-actions"><a class="button button-outline" href="${mapsSearch(recommendation.position)}" target="_blank" rel="noopener noreferrer">看站牌位置 ↗</a><a class="button button-primary" href="${walkingMap(selectedDirection==='outbound'?recommendation.position:farmPosition,selectedDirection==='outbound'?farmPosition:recommendation.position)}" target="_blank" rel="noopener noreferrer">${selectedDirection==='outbound'?'站牌 → 草莓園步行導航':'草莓園 → 站牌步行導航'} ↗</a></div>
+          <p class="planner-recommendation-reason">${safe(recommendation.reason)}</p>` : `<h3>暫無可計算的推薦站</h3><p>${farmPosition ? 'TDX 目前未提供帶座標的候選站牌，無法計算最近站與備選站。' : '此園區尚缺座標，無法計算距離與步行導航。'}</p><p class="planner-honesty">目前環境無 TDX 認證時，顯示專案既有重點站名作備援；不會推測站牌座標或距離。</p><a class="button button-outline" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${farmName} 苗栗大湖`)}" target="_blank" rel="noopener noreferrer">搜尋草莓園位置 ↗</a>`;
+      answer.innerHTML = `<div class="planner-answer-farm"><span>目前選擇</span><strong>${safe(farmName)}</strong><span>${selectedDirection === 'outbound' ? '去程交通建議' : '回程交通建議'}</span></div>
+        <div class="planner-station-answer"><span class="route-number">推薦${directionText}站</span>${recommendationContent}</div>`;
+      related.innerHTML = relatedRows.length ? relatedRows.map(({route, stops}) => {
         const directionIndex = routeDirectionMap[route.code]?.[selectedDirection] ?? 0;
         const visibleStops = stops.slice(0, 8);
-        const hasEta = stops.some(stop => stop.eta);
+        const hasEta = stops.some(stop => stop.source !== 'route_catalog' && stop.eta && !String(stop.eta).startsWith('目前無即時'));
+        const usingCatalogStops = stops.length > 0 && stops.every(stop => stop.source === 'route_catalog');
+        const recStopKey = recommendation ? `${recommendation.position.lat.toFixed(5)},${recommendation.position.lon.toFixed(5)}` : '';
         return `<article class="planner-route-card"><div class="planner-route-heading"><span class="route-number">${safe(route.code)}</span><span class="planner-mode ${route.type === 'schedule' ? 'is-schedule' : hasEta ? 'is-live' : 'is-schedule'}">${routeTypeLabel(route, stops)}</span></div>
           <h3>${safe(route.name)}</h3><div class="planner-direction-label">${safe(routeLabels[route.code]?.[directionIndex] || '路線方向')}</div>
           ${route.code === '5656A' ? '<p class="planner-route-warning">部分班次繞駛學校並延駛南湖國小，請確認班次與行駛日。</p>' : ''}
           ${route.code === '101B' ? '<p class="planner-route-warning">101B 到雪霸管理處／汶水後，需另轉 5656 前往大湖，並非直達草莓園。</p>' : ''}
-          ${route.type === 'schedule' ? `<p class="planner-route-warning">常態發車時間尚未能從官方資料核實；請查看官方時刻表。${safe(route.code === '101B' ? '（需留意汶水轉乘）' : '')}</p>` : ''}
+          ${usingCatalogStops ? '<p class="planner-route-warning">目前是專案原有重點站名備援，並非 TDX 完整站序；請以官方路線核對沿線各站與順序。</p>' : ''}
+          ${route.type === 'schedule' ? (() => { const dep=getDeparture(route,directionIndex); return `<p class="planner-route-warning">${dep.next ? `下一班由 ${safe(dep.origin)} 發車 ${safe(dep.next)}` : dep.ended ? '今日末班已過' : `常態班次尚未核實，請查看 ${safe(dep.origin)} 官方時刻表。`} ${dep.first ? `首班 ${safe(dep.first)}／末班 ${safe(dep.last)}。` : ''}行駛日：${safe(dep.service)}</p>`; })() : ''}
           ${route.type === 'live' && !hasEta ? '<p class="planner-route-warning">目前沒有此方向的即時到站預估；請查詢官方班次，並留意當日行駛狀況。</p>' : ''}
-          <details class="planner-stops"><summary>依站序查看站點（${stops.length} 筆）</summary>${stops.length ? `<ol>${visibleStops.map(stop => `<li><span>${safe(stop.name)}${stop.eta ? ` <b>${safe(stop.eta)}</b>` : ''}</span><a href="${stopMapUrl(stop)}" target="_blank" rel="noopener noreferrer">${stop.position ? '地圖' : '站名搜尋'}</a></li>`).join('')}</ol>${stops.length > visibleStops.length ? `<details><summary>展開其餘 ${stops.length - visibleStops.length} 站</summary><ol>${stops.slice(8).map(stop => `<li><span>${safe(stop.name)}${stop.eta ? ` <b>${safe(stop.eta)}</b>` : ''}</span><a href="${stopMapUrl(stop)}" target="_blank" rel="noopener noreferrer">${stop.position ? '地圖' : '站名搜尋'}</a></li>`).join('')}</ol></details>` : ''}` : '<p>TDX 尚未回傳站序資料；請使用官方路線查詢。</p>'}</details>
+          <details class="planner-stops"><summary>依站序查看站點（${stops.length} 筆）</summary>${stops.length ? `<ol>${visibleStops.map(stop => { const stopKey=stop.position?`${stop.position.lat.toFixed(5)},${stop.position.lon.toFixed(5)}`:''; const selected=recStopKey && stopKey===recStopKey; return `<li class="${selected?'is-recommended':''}"><span>${safe(stop.name)}${selected?` <b>你要在這站${selectedDirection==='outbound'?'下車':'上車'}</b>`:''}<small>${stop.eta==='目前無即時預估'?'目前無即時預估':safe(stop.eta||'')}</small></span><a href="${stopMapUrl(stop)}" target="_blank" rel="noopener noreferrer">${stop.position ? '地圖' : '站名搜尋'}</a></li>`; }).join('')}</ol>${stops.length > visibleStops.length ? `<details><summary>展開其餘 ${stops.length - visibleStops.length} 站</summary><ol>${stops.slice(8).map(stop => `<li><span>${safe(stop.name)}<small>${safe(stop.eta||'目前無即時預估')}</small></span><a href="${stopMapUrl(stop)}" target="_blank" rel="noopener noreferrer">${stop.position ? '地圖' : '站名搜尋'}</a></li>`).join('')}</ol></details>` : ''}</details>` : '<p>站序端點暫無資料；下列為專案既有重點站名備援。</p>'}</details>
           <a class="text-link" href="${safe(route.url)}" target="_blank" rel="noopener noreferrer">官方班次與路線查詢 ↗</a></article>`;
-      }).join('') : `<div class="planner-empty">${safe(plannerData.message || '目前沒有路線資料，請稍後重新整理或使用 TaiwanBus 官方查詢。')}</div>`;
+      }).join('') : `<div class="planner-empty">${recommendation ? '此推薦站的相關路線詳情目前沒有站序資料。' : '尚無可核實推薦站，因此不展示無關路線；全部路線可在頁面底部總覽查詢。'} ${safe(plannerData.message || '')}</div>`;
+      if (allRouteStations) {
+        allRouteStations.innerHTML = (plannerData.routes || []).map(route => `<details class="all-route-detail"><summary><strong>${safe(route.code)}</strong> ${safe(route.name)}</summary>${[0,1].map(direction => {
+          const stops = route.directions?.[direction] || [];
+          return `<details class="all-route-direction"><summary>${safe(routeLabels[route.code]?.[direction] || `方向 ${direction}`)}｜${stops.length} 站</summary><ol>${stops.map(stop => `<li><span>${safe(stop.name)}<small>${safe(stop.eta || '目前無即時預估')}</small></span><a href="${stopMapUrl(stop)}" target="_blank" rel="noopener noreferrer">${stop.position ? '看地圖' : '站名搜尋'}</a></li>`).join('')}</ol></details>`;
+        }).join('')}<a class="text-link" href="${safe(route.url)}" target="_blank" rel="noopener noreferrer">官方班次查詢 ↗</a></details>`).join('') || '<p class="planner-empty">目前沒有可顯示的路線資料。</p>';
+      }
     }
 
     async function loadPlanner(force = false) {
