@@ -38,6 +38,9 @@ document.addEventListener('DOMContentLoaded', () => {
       ? (stops.some(stop => stop.source !== 'route_catalog' && stop.eta && !String(stop.eta).startsWith('目前無即時')) ? '● 即時到站' : '即時預估暫缺')
       : '時刻表';
     const routeStopList = route => route.directions?.[routeDirectionMap[route.code]?.[selectedDirection] ?? 0] || [];
+    const farmCoordinateNote = farm => farm?.coordinate_confidence === '低'
+      ? `園區座標信心低：${farm.coordinate_note || 'CSV 標示為近似位置'}；距離仍以直線距離呈現。`
+      : '';
     const mapsSearch = position => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${position.lat},${position.lon}`)}`;
     const walkingMap = (origin, destination) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${origin.lat},${origin.lon}`)}&destination=${encodeURIComponent(`${destination.lat},${destination.lon}`)}&travelmode=walking`;
     function getDeparture(route, directionIndex) {
@@ -55,8 +58,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderPlanner() {
       if (!plannerData) return;
       const farm = farmButtons.find(button => button.dataset.farmId === selectedFarm);
-      const farmName = farm?.textContent.trim() || '所選草莓園';
+      const farmName = farm?.dataset.farmName || '所選草莓園';
       const recommendation = plannerData.recommendations?.[selectedFarm]?.[selectedDirection];
+      const farmData = plannerData.farms?.find(item => item.id === selectedFarm);
       const directionText = selectedDirection === 'outbound' ? '下車' : '上車';
       if (pickerTitle) pickerTitle.textContent = selectedDirection === 'outbound' ? '你要去哪一座草莓園？' : '你要從哪一座草莓園回程？';
       if (plannerHelp) plannerHelp.textContent = selectedDirection === 'outbound' ? '選園區後查看去程下車站與可搭路線。' : '選園區後查看回程上車站與可搭路線。';
@@ -68,15 +72,16 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const relatedCodes = new Set(recommendation?.routes || []);
       const relatedRows = routeRows.filter(({route}) => relatedCodes.has(route.code));
-      const farmPosition = plannerData.farms?.find(item => item.id === selectedFarm)?.position;
+      const farmPosition = farmData?.position;
+      const confidenceNote = farmCoordinateNote(farmData);
       const recommendationContent = recommendation ? `<h3>${safe(recommendation.name)}</h3><p>${safe(recommendation.distance_label)}｜經過路線：${recommendation.routes.map(safe).join('、')}</p>
           <div class="planner-answer-routes">${recommendation.routes.map(code => { const row = routeRows.find(item => item.route.code === code); return row ? `<span class="route-chip"><strong>${safe(code)}</strong> ${routeTypeLabel(row.route,row.stops)}</span>` : ''; }).join('')}</div>
           ${recommendation.routes.map(code => { const row=routeRows.find(item=>item.route.code===code); const stopEta=recommendation.etas?.[code]; if (!row) return ''; if (row.route.type==='schedule') { const dep=getDeparture(row.route,routeDirectionMap[code]?.[selectedDirection]??0); return `<p class="planner-next">${dep.next ? `下一班：${safe(dep.origin)}發車 ${safe(dep.next)}` : dep.ended ? '今日末班已過' : `班次尚未核實，請查看 ${safe(dep.origin)} 官方時刻表`}<small>${dep.first ? `首班 ${safe(dep.first)}／末班 ${safe(dep.last)}；` : ''}${safe(dep.service)}</small></p>`; } return `<p class="planner-next">${safe(stopEta || '目前無即時預估')}<small>到站預估以 TDX 回傳為準</small></p>`; }).join('')}
           ${recommendation.alternative ? `<p class="planner-alternative">備選站點：${safe(recommendation.alternative.name)}（直線距離約 ${recommendation.alternative.distance_m} 公尺；主要差異為距離及可搭路線）。</p>` : '<p class="planner-alternative">目前沒有第二個具核實座標的備選站點。</p>'}
           <div class="planner-map-actions"><a class="button button-outline" href="${mapsSearch(recommendation.position)}" target="_blank" rel="noopener noreferrer">看站牌位置 ↗</a><a class="button button-primary" href="${walkingMap(selectedDirection==='outbound'?recommendation.position:farmPosition,selectedDirection==='outbound'?farmPosition:recommendation.position)}" target="_blank" rel="noopener noreferrer">${selectedDirection==='outbound'?'站牌 → 草莓園步行導航':'草莓園 → 站牌步行導航'} ↗</a></div>
-          <p class="planner-recommendation-reason">${safe(recommendation.reason)}</p>` : `<h3>暫無可計算的推薦站</h3><p>${farmPosition ? 'TDX 目前未提供帶座標的候選站牌，無法計算最近站與備選站。' : '此園區尚缺座標，無法計算距離與步行導航。'}</p><p class="planner-honesty">目前環境無 TDX 認證時，顯示專案既有重點站名作備援；不會推測站牌座標或距離。</p><a class="button button-outline" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${farmName} 苗栗大湖`)}" target="_blank" rel="noopener noreferrer">搜尋草莓園位置 ↗</a>`;
+          <p class="planner-recommendation-reason">${safe(recommendation.reason)} ${safe(confidenceNote)}</p>` : `<h3>暫無可計算的推薦站</h3><p>${farmPosition ? 'TDX 目前未提供帶座標的候選站牌，無法計算距離與步行導航。' : '此園區尚缺座標，無法計算距離與步行導航。'}</p><p class="planner-honesty">目前環境無 TDX 認證時，顯示專案既有重點站名作備援；不會推測站牌座標或距離。</p><a class="button button-outline" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${farmName} 苗栗大湖`)}" target="_blank" rel="noopener noreferrer">搜尋草莓園位置 ↗</a>`;
       answer.innerHTML = `<div class="planner-answer-farm"><span>目前選擇</span><strong>${safe(farmName)}</strong><span>${selectedDirection === 'outbound' ? '去程交通建議' : '回程交通建議'}</span></div>
-        <div class="planner-station-answer"><span class="route-number">推薦${directionText}站</span>${recommendationContent}</div>`;
+        <div class="planner-station-answer"><span class="route-number">推薦${directionText}站</span><p class="planner-farm-status">園區狀態：${safe(farmData?.open_status || '開園狀態未提供，請電洽確認。')}</p>${recommendationContent}</div>`;
       related.innerHTML = relatedRows.length ? relatedRows.map(({route, stops}) => {
         const directionIndex = routeDirectionMap[route.code]?.[selectedDirection] ?? 0;
         const visibleStops = stops.slice(0, 8);
@@ -369,15 +374,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const selectedTags = new Set();
   function filterFarms() {
     let visible = 0;
+    const tagPatterns = {
+      '高架免彎腰': /高架/,
+      '溫室／雨天可採': /溫室|網室/,
+      '寵物友善（需牽繩）': /寵物/,
+      '咖啡廳／下午茶': /咖啡|下午茶/,
+      '手作 DIY': /手作|DIY/i,
+      '稀有品種': /稀有品種|白草莓|粉紅草莓|紅顏/,
+      '好停車': /停車/,
+    };
     farmCards.forEach(card => {
       const tags = card.dataset.tags.split('|');
       const matchesArea = selectedArea === 'all' || card.dataset.area === selectedArea;
-      const matchesTags = [...selectedTags].every(tag => tags.some(value => value.includes(tag)));
+      const matchesTags = [...selectedTags].every(tag => tags.some(value => tagPatterns[tag]?.test(value) || value.includes(tag)));
       card.hidden = !(matchesArea && matchesTags);
       if (!card.hidden) visible++;
     });
     const count = document.querySelector('#farm-count');
-    if (count) count.textContent = `${visible} 座草莓園`;
+    if (count) count.textContent = `${visible} 家草莓園`;
     const empty = document.querySelector('#no-farms');
     if (empty) empty.hidden = visible > 0;
   }

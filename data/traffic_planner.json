@@ -11,27 +11,8 @@
       "outbound_stop_uid": null,
       "return_stop_uid": null,
       "alternative_stop_uid": null,
-      "coordinate_source": "Google地圖地點座標",
-      "source_url": "https://www.dahu.com.tw/liuho/",
-      "checked": "2026-12-21",
       "confidence": "高",
-      "note": "地址與大湖旅遊網一致"
-    },
-    {
-      "id": "hongyun",
-      "name": "鴻運高架草莓園",
-      "position": {
-        "lat": 24.39077,
-        "lon": 120.86758
-      },
-      "outbound_stop_uid": null,
-      "return_stop_uid": null,
-      "alternative_stop_uid": null,
-      "coordinate_source": "公開地址地理編碼",
-      "source_url": "https://www.kkday.com/zh-tw/blog/136077/asia-taiwan-miaoli-dahu-strawberry",
-      "checked": "2026-12-21",
-      "confidence": "中",
-      "note": "地址已經使用者2026-12-21確認為義和村5鄰10號；座標為公開地址地理編碼近似值，部署前可點地圖連結再確認圖釘位置"
+      "note": "既有園區，電話價格特色沿用網站現有資料"
     },
     {
       "id": "wantan",
@@ -43,75 +24,8 @@
       "outbound_stop_uid": null,
       "return_stop_uid": null,
       "alternative_stop_uid": null,
-      "coordinate_source": "地點資料庫精確座標",
-      "source_url": "http://www.dahu.com.tw/RoseGarden/",
-      "checked": "2026-12-21",
       "confidence": "高",
-      "note": "與地址地理編碼結果一致"
-    },
-    {
-      "id": "suzuki",
-      "name": "紅色琉璃瓦 & SUZUKI GARDEN",
-      "position": {
-        "lat": 24.387747,
-        "lon": 120.863159
-      },
-      "outbound_stop_uid": null,
-      "return_stop_uid": null,
-      "alternative_stop_uid": null,
-      "coordinate_source": "地點資料庫精確座標",
-      "source_url": "https://dahured.wordpress.com/",
-      "checked": "2026-12-21",
-      "confidence": "高",
-      "note": "公開名稱為SUHU Café，網站寫SUZUKI GARDEN，建議一併確認名稱"
-    },
-    {
-      "id": "chipo",
-      "name": "赤坡草莓園",
-      "position": {
-        "lat": 24.382484,
-        "lon": 120.869299
-      },
-      "outbound_stop_uid": null,
-      "return_stop_uid": null,
-      "alternative_stop_uid": null,
-      "coordinate_source": "地點資料庫精確座標",
-      "source_url": "https://www.walkerland.com.tw/article/view/408386",
-      "checked": "2026-12-21",
-      "confidence": "高",
-      "note": "與地址地理編碼結果一致"
-    },
-    {
-      "id": "hongxiang",
-      "name": "紅香草莓園",
-      "position": {
-        "lat": 24.387648,
-        "lon": 120.825048
-      },
-      "outbound_stop_uid": null,
-      "return_stop_uid": null,
-      "alternative_stop_uid": null,
-      "coordinate_source": "公開地點座標",
-      "source_url": "https://www.dahu.com.tw/red/",
-      "checked": "2026-12-21",
-      "confidence": "中",
-      "note": "位於薑麻園休閒農業區，網站區域標示為馬拉邦山／東興高冷區，建議確認；園區不在路邊，導航終點在聖衡宮附近"
-    },
-    {
-      "id": "mountain",
-      "name": "山之戀草莓園",
-      "position": {
-        "lat": 24.364927,
-        "lon": 120.863361
-      },
-      "outbound_stop_uid": null,
-      "return_stop_uid": null,
-      "alternative_stop_uid": null,
-      "coordinate_source": "公開地點座標",
-      "source_url": "https://www.dahu.com.tw/lover/",
-      "checked": "2026-12-21",
-      "confidence": "高",
-      "note": "與地址地理編碼結果一致；網站區域標示為薑麻園高海拔區，實際地址在武榮村，建議確認"
+      "note": "既有園區，其餘沿用網站現有資料"
     },
     {
       "id": "mingpin",
@@ -123,12 +37,230 @@
       "outbound_stop_uid": null,
       "return_stop_uid": null,
       "alternative_stop_uid": null,
-      "coordinate_source": "公開地址地理編碼",
-      "source_url": "https://www.mingpinstrawberry.com/",
-      "checked": "2026-12-21",
       "confidence": "中",
-      "note": "使用者指定採用 CSV 第 8 列座標，數值原樣保留；信心程度為中。"
+      "note": "既有園區；座標為地址地理編碼；開園日期靜候公佈"
+    },
+    {
+      "id": "hongyun",
+      "name": "鴻運高架草莓園",
+      "position": {
+        "lat": 24.39077,
+        "lon": 120.86758
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "中",
+      "note": "既有園區；地址經使用者確認，座標為地理編碼近似值"
+    },
+    {
+      "id": "suzuki",
+      "name": "紅色琉璃瓦 & SUZUKI GARDEN",
+      "position": {
+        "lat": 24.387747,
+        "lon": 120.863159
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "高",
+      "note": "既有園區；公開名稱為紅色琉璃瓦草莓園 & SUHU Café，網站名稱待確認是否更名"
+    },
+    {
+      "id": "chipo",
+      "name": "赤坡草莓園",
+      "position": {
+        "lat": 24.382484,
+        "lon": 120.869299
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "高",
+      "note": "既有園區，其餘沿用網站現有資料"
+    },
+    {
+      "id": "hongxiang",
+      "name": "紅香草莓園",
+      "position": {
+        "lat": 24.387648,
+        "lon": 120.825048
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "中",
+      "note": "既有園區；網站區域標示與實際地址不符，建議修正為薑麻園"
+    },
+    {
+      "id": "mountain",
+      "name": "山之戀草莓園",
+      "position": {
+        "lat": 24.364927,
+        "lon": 120.863361
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "高",
+      "note": "既有園區；網站區域標示與實際地址不符，建議修正為武榮村"
+    },
+    {
+      "id": "fugui",
+      "name": "富貴草莓園",
+      "position": {
+        "lat": 24.449388,
+        "lon": 120.875415
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "中",
+      "note": "公開資料查不到門牌與本季價格，價格欄留空顯示電洽確認"
+    },
+    {
+      "id": "qiqi",
+      "name": "棋琦牛奶草莓園",
+      "position": {
+        "lat": 24.446007,
+        "lon": 120.881312
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "中",
+      "note": "查不到門牌與本季價格，價格欄留空顯示電洽確認"
+    },
+    {
+      "id": "xiaohong",
+      "name": "曉紅草莓園",
+      "position": {
+        "lat": 24.44568,
+        "lon": 120.88004
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "中",
+      "note": "官方地址寫法疑似誤植，不採用大湖364號寫法"
+    },
+    {
+      "id": "aizhuanjiao",
+      "name": "愛轉角草莓園",
+      "position": {
+        "lat": 24.445125,
+        "lon": 120.875409
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "中",
+      "note": "地址勿用5-3號（該址為巧合草莓園寫法之一，避免混淆）"
+    },
+    {
+      "id": "jili",
+      "name": "吉利草莓園",
+      "position": {
+        "lat": 24.443182,
+        "lon": 120.873816
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "中",
+      "note": "門牌僅見舊旅遊文；本季價格查不到，留空顯示電洽確認；開園日顯示出發前電洽確認"
+    },
+    {
+      "id": "qiaohe",
+      "name": "巧合草莓園",
+      "position": {
+        "lat": 24.442859,
+        "lon": 120.87346
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "高",
+      "note": "門牌另有2之25號、5-3號寫法，採用7鄰37-3號；與名品牛奶草莓園為不同地點，並存"
+    },
+    {
+      "id": "guoji",
+      "name": "國際草莓園",
+      "position": {
+        "lat": 24.44225,
+        "lon": 120.873703
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "高",
+      "note": "地址缺村里鄰，座標為地點資料庫精確座標"
+    },
+    {
+      "id": "dahu-wonderland",
+      "name": "大湖草莓樂園",
+      "position": {
+        "lat": 24.439952,
+        "lon": 120.872143
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "高",
+      "note": ""
+    },
+    {
+      "id": "xingrong",
+      "name": "興榮高架草莓園",
+      "position": {
+        "lat": 24.385763,
+        "lon": 120.881786
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "高",
+      "note": ""
+    },
+    {
+      "id": "princess",
+      "name": "公主草莓園",
+      "position": {
+        "lat": 24.384724,
+        "lon": 120.886927
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "中",
+      "note": "門牌另有25號舊寫法，採用農業易遊網24號；本季價格查不到，留空顯示電洽確認"
+    },
+    {
+      "id": "shandawang",
+      "name": "山大王高架草莓園",
+      "position": {
+        "lat": 24.380618,
+        "lon": 120.882838
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "低",
+      "note": "座標為東興國小近似位置（園區在其往前約100公尺），非園區精確座標，部署前須用地圖圖釘確認"
+    },
+    {
+      "id": "xingfumeiman",
+      "name": "幸福莓滿草莓園",
+      "position": {
+        "lat": 24.357993,
+        "lon": 120.84086
+      },
+      "outbound_stop_uid": null,
+      "return_stop_uid": null,
+      "alternative_stop_uid": null,
+      "confidence": "中",
+      "note": "無確切門牌；區域為老官道，不在原四類內，網站需新增此區域分類"
     }
   ],
-  "notes": "座標逐筆取自專案根目錄 CSV，含來源、核對日期、信心程度與備註；推薦站依 TDX StopOfRoute 站牌座標計算。"
+  "notes": "園區資料逐列取自 20 家 CSV；交通頁以 TDX StopOfRoute 站牌座標動態計算最近站與備選站。低信心園區座標保留 CSV 備註，距離標示直線距離。"
 }

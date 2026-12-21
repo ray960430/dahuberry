@@ -28,5 +28,5 @@
   <p id="mascot-tip">跟著我一起安排大湖採莓行程吧。</p>
   <nav class="mascot-links" aria-label="莓姐快速導覽"><a href="{{ url_for('weather') }}">01 出發前看天氣 <span>↗</span></a><a href="{{ url_for('farms') }}">02 找對草莓園 <span>↗</span></a><a href="{{ url_for('guide') }}">03 品種與採果禮儀 <span>↗</span></a><a href="{{ url_for('traffic') }}">04 雙鐵與公車轉乘 <span>↗</span></a></nav>
 </section>
-<footer class="site-footer"><div class="container footer-grid"><div><a class="brand footer-brand" href="{{ url_for('index') }}"><span class="brand-mark">莓</span><span>苗栗大湖<span class="brand-sub">莓好生活合作社</span></span></a><p>一起規劃輕鬆自在的大湖採莓行程。</p></div>{% if request.endpoint == 'index' %}<div><strong>服務資訊</strong><p>模擬委託單位：苗栗大湖莓好生活合作社</p><p>各園區實際開園狀況、當日果量與每台斤時價，仍以現場及官方粉專公告為準。</p></div>{% endif %}</div></footer>
+<footer class="site-footer"><div class="container footer-grid"><div><a class="brand footer-brand" href="{{ url_for('index') }}"><span class="brand-mark">莓</span><span>苗栗大湖<span class="brand-sub">莓好生活合作社</span></span></a><p>一起規劃輕鬆自在的大湖採莓行程。</p></div>{% if request.endpoint == 'index' %}<div><strong>服務資訊</strong><p>網站整理大湖 20 家草莓園資訊，請依園方公告安排到訪。</p><p>模擬委託單位：苗栗大湖莓好生活合作社</p><p>各園區實際開園狀況、當日果量與每台斤時價，仍以現場及官方粉專公告為準。</p></div>{% endif %}</div></footer>
 </body></html>

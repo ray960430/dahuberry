@@ -564,14 +564,21 @@ def get_transport_planner(force_refresh=False):
         app.logger.warning("TDX planner unavailable: %s", exc)
         token = None
     routes = [_planner_route_data(route, token) for route in TDX_ROUTES] if token else [_fallback_planner_route(route) for route in TDX_ROUTES]
-    with (BASE_DIR / "data" / "traffic_planner.json").open(encoding="utf-8") as planner_file:
-        planner_data = json.load(planner_file)
     with (BASE_DIR / "data" / "bus_schedules.json").open(encoding="utf-8") as schedule_file:
         schedule_catalog = json.load(schedule_file)
-    recommendations = _recommend_stops(planner_data.get("farms", []), routes)
+    planner_farms = []
+    for farm in load_farms():
+        position = None
+        if farm.get("latitude") is not None and farm.get("longitude") is not None:
+            position = {"lat": float(farm["latitude"]), "lon": float(farm["longitude"])}
+        planner_farms.append({"id": farm["id"], "name": farm["name"], "area": farm.get("area"),
+                              "open_status": farm.get("open_status"), "position": position,
+                              "coordinate_confidence": farm.get("coordinate_confidence"),
+                              "coordinate_note": farm.get("coordinate_note")})
+    recommendations = _recommend_stops(planner_farms, routes)
     payload = {"updated_at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"),
                "has_tdx": bool(token), "routes": routes,
-               "farms": planner_data.get("farms", []),
+               "farms": planner_farms,
                "recommendations": recommendations, "static_schedules": schedule_catalog.get("routes", {}),
                "message": "" if token else "本機未設定 TDX 認證；目前顯示專案既有重點站名備援，請用官方查詢確認完整站序與班次。"}
     _tdx_planner_cache.update(payload=payload, expires=now + TDX_CACHE_SECONDS)
@@ -620,6 +627,8 @@ def _recommend_stops(farms, routes):
                 best["distance_label"] = f"直線距離約 {best['distance_m']} 公尺"
                 best["alternative"] = alternatives[0] if alternatives else None
                 best["reason"] = "距離最近；距離相近時優先可搭路線較多、含即時路線的站點。"
+                best["farm_coordinate_confidence"] = farm.get("coordinate_confidence")
+                best["farm_coordinate_note"] = farm.get("coordinate_note")
                 results[farm["id"]][mode] = best
             else:
                 results[farm["id"]][mode] = None

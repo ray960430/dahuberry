@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
 {% block title %}04 交通指南｜大湖莓好生活{% endblock %}
 {% block content %}
-<section class="page-hero"><div class="container"><span class="eyebrow">04 / GETTING HERE</span><h1>先選草莓園，再安排公車</h1><p>依園區查看方向、候選站牌與可用路線；出發前請再核對官方班次。</p></div></section>
+<section class="page-hero"><div class="container"><span class="eyebrow">04 / GETTING HERE</span><h1>先選草莓園，再安排公車</h1><p>從 20 家草莓園選擇目的地，再查看方向、候選站牌與可用路線；出發前請再核對官方班次。</p></div></section>
 <section class="section container traffic-planner" id="traffic-planner">
   <div class="notice notice-alert"><span>!</span><div><strong>大湖鄉內沒有火車站</strong><p>苗栗站可轉 5656；高鐵苗栗站可搭 101B 至雪霸管理處／汶水，再轉 5656 往大湖。</p><a href="https://www.taiwanbus.tw/" target="_blank" rel="noopener noreferrer">開啟 TaiwanBus 官方查詢 ↗</a></div></div>
   <section class="farm-trip-picker" aria-labelledby="farm-picker-title"><div class="section-heading"><div><span class="eyebrow">CHOOSE YOUR FARM</span><h2 id="farm-picker-title">你要去哪一座草莓園？</h2><p id="planner-direction-help">選園區後查看去程下車站與可搭路線。</p></div></div>
-    <div class="planner-farm-grid" role="group" aria-label="選擇草莓園">{% for farm in farms %}<button type="button" class="planner-farm-button{% if loop.first %} is-selected{% endif %}" data-farm-id="{{ farm.id }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ farm.name }}</button>{% endfor %}</div>
+    <div class="planner-farm-grid" role="group" aria-label="選擇草莓園">{% for farm in farms %}<button type="button" class="planner-farm-button{% if loop.first %} is-selected{% endif %}" data-farm-id="{{ farm.id }}" data-farm-name="{{ farm.name }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><span>{{ farm.name }}</span><small>{{ farm.area }}</small><small class="farm-button-status">{{ farm.open_status or '開園狀態未提供，請電洽確認。' }}</small></button>{% endfor %}</div>
     <div class="planner-direction" role="group" aria-label="選擇行程方向"><button type="button" class="is-selected" data-trip-direction="outbound" aria-pressed="true">我要去草莓園</button><button type="button" data-trip-direction="return" aria-pressed="false">我要從草莓園回程</button></div>
   </section>
   <section class="planner-answer" aria-labelledby="planner-answer-title" aria-live="polite"><div class="planner-answer-heading"><div><span class="eyebrow">YOUR ROUTE</span><h2 id="planner-answer-title">交通建議</h2></div><span id="planner-data-status" class="planner-status">正在查詢站序…</span></div>
