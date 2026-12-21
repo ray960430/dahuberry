@@ -50,7 +50,7 @@ def _field(obj, upper_name, lower_name=None, default=None):
     return obj.get(upper_name, obj.get(lower_name, default))
 
 
-def _element_value(element, index):
+def _element_value(element, index, value_names=()):
     times = _field(element, "Time", "time", []) if element else []
     if not times:
         return None
@@ -58,7 +58,14 @@ def _element_value(element, index):
     values = _field(item, "ElementValue", "elementValue", [])
     if not values:
         return None
-    return _field(values[0], "Value", "value")
+    value = _field(values[0], "Value", "value")
+    if value not in (None, ""):
+        return value
+    for name in value_names:
+        value = _field(values[0], name)
+        if value not in (None, ""):
+            return value
+    return None
 
 
 def _fetch_cwa_weather(api_key):
@@ -99,21 +106,22 @@ def _fetch_cwa_weather(api_key):
     }
     wx = elements.get("Wx") or elements.get("天氣現象")
     temp = elements.get("T") or elements.get("溫度")
-    pop = elements.get("PoP3h") or elements.get("PoP6h") or elements.get("PoP") or elements.get("降雨機率")
+    pop = (elements.get("PoP3h") or elements.get("PoP6h") or elements.get("PoP")
+           or elements.get("3小時降雨機率") or elements.get("6小時降雨機率") or elements.get("降雨機率"))
     wx_times = _field(wx, "Time", "time", []) if wx else []
     if not wx_times:
         raise ValueError("預報資料沒有天氣時段")
     forecasts = []
     for index, item in enumerate(wx_times[:8]):
-        values = _field(item, "ElementValue", "elementValue", [])
-        phenomenon = next((_field(value, "Value", "value") for value in values if _field(value, "Value", "value")), "資料未提供")
+        phenomenon = _element_value(wx, index, ("Weather", "WeatherDescription", "天氣現象")) or "資料未提供"
         start_time = _field(item, "StartTime", "startTime", "近期")
         end_time = _field(item, "EndTime", "endTime")
         display_time = str(start_time).replace("T", " ")[:16]
         if end_time and end_time != start_time:
             display_time += f"–{str(end_time).replace('T', ' ')[11:16]}"
         forecasts.append({"time": display_time, "weather": phenomenon,
-                          "temperature": _element_value(temp, index), "rain_probability": _element_value(pop, index)})
+                          "temperature": _element_value(temp, index, ("Temperature", "溫度")),
+                          "rain_probability": _element_value(pop, index, ("ProbabilityOfPrecipitation", "降雨機率"))})
     now = datetime.now(timezone(timedelta(hours=8)))
     return {"is_mock": False, "hint": "", "location": "苗栗縣大湖鄉", "updated_at": now.isoformat(timespec="minutes"), "forecasts": forecasts}
 
