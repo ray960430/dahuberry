@@ -29,6 +29,8 @@ python app.py
 
 天氣資料 API：`/api/weather`。請將中央氣象署會員授權碼設為環境變數 `CWA_API_KEY`（不要放入程式碼或提交到 Git）：PowerShell 可執行 `$env:CWA_API_KEY="你的授權碼"`。未設定金鑰或氣象署暫時無法連線時，頁面會顯示備援情境與提示。成功回應會在伺服器記憶體快取 30 分鐘。
 
+交通即時動態 API：`/api/transport/routes`。請將 TDX 應用程式憑證設為 `TDX_CLIENT_ID` 與 `TDX_CLIENT_SECRET` 環境變數；PowerShell 可分別執行 `$env:TDX_CLIENT_ID="你的 Client ID"`、`$env:TDX_CLIENT_SECRET="你的 Client Secret"`。Token 會依 TDX 回傳的 `expires_in` 快取，路線資料快取 60 秒；重新整理按鈕可強制更新。
+
 品種與 16 張圖解卡可各自展開，也提供分區全部展開／收合；首頁 FAQ 可逐題查看莓姐的詳細回答。
 
 ## GitHub 與 Render
@@ -40,6 +42,6 @@ python app.py
 | Runtime | Python 3 |
 | Build Command | `pip install -r requirements.txt` |
 | Start Command | `gunicorn app:app` |
-| Environment Variable | `CWA_API_KEY` 設為氣象署授權碼；Render 自動提供 `PORT` |
+| Environment Variable | `CWA_API_KEY`、`TDX_CLIENT_ID`、`TDX_CLIENT_SECRET`；Render 自動提供 `PORT` |
 
 天氣預報使用中央氣象署 F-D0047-013 鄉鎮預報資料集。畫面會顯示預報更新時間，資料為近期預報而非即時觀測。

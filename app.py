@@ -7,7 +7,7 @@ import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, request
 import requests
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -17,6 +17,20 @@ CWA_WEEK_DATA_ID = "F-D0047-015"
 CWA_ENDPOINT = f"https://opendata.cwa.gov.tw/api/v1/rest/datastore/{CWA_DATA_ID}"
 WEATHER_CACHE_SECONDS = 30 * 60
 _weather_cache = {"expires": 0, "payload": None}
+TDX_TOKEN_URL = "https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token"
+TDX_API_ROOT = "https://tdx.transportdata.tw/api/basic/v2/Bus"
+TDX_CACHE_SECONDS = 60
+_tdx_token_cache = {"token": None, "expires": 0}
+_tdx_routes_cache = {"payload": None, "expires": 0}
+
+TDX_ROUTES = [
+    {"code": "5656", "name": "苗栗－大湖", "operator": "公路客運", "description": "苗栗車站經汶水、大湖酒莊至大湖市區。", "kind": "InterCity", "api_name": "5656", "stops": ["苗栗", "汶水", "大湖酒莊", "大湖"], "url": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56560&rn=1797850049374&lan=C"},
+    {"code": "5656A", "name": "苗栗－大湖，繞駛學校、延駛南湖國小", "operator": "公路客運", "description": "部分班次繞駛學校並延伸南湖國小，請留意當日班表。", "kind": "InterCity", "api_name": "5656", "stops": ["苗栗", "南湖國小", "大湖"], "url": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=5656A&rn=1797850635038&lan=C"},
+    {"code": "101B", "name": "高鐵苗栗站－雪霸管理處", "operator": "台灣好行／苗栗縣市區公車", "description": "由高鐵苗栗站前往雪霸管理處（汶水遊客中心），可於汶水轉乘 5656。", "kind": "City", "api_name": "101B", "stops": ["高鐵苗栗站", "雪霸管理處", "汶水"], "url": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=0737B&lan=C"},
+    {"code": "5655", "name": "大湖－卓蘭（經八份）", "operator": "公路客運", "description": "往返大湖與卓蘭，行經八份。", "kind": "InterCity", "api_name": "5655", "stops": ["大湖", "八份", "卓蘭"], "url": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56550&rn=1797850309737&lan=C"},
+    {"code": "5663", "name": "大湖－卓蘭（經景文）", "operator": "公路客運", "description": "往返大湖與卓蘭，行經景文。", "kind": "InterCity", "api_name": "5663", "stops": ["大湖", "景文", "卓蘭"], "url": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56630&rn=1797850336883&lan=C"},
+    {"code": "5661", "name": "大湖－中興", "operator": "公路客運", "description": "往返大湖市區與泰安鄉中興方向。", "kind": "InterCity", "api_name": "5661", "stops": ["大湖", "中興"], "url": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56610&rn=1797850354175&lan=C"},
+]
 
 
 def load_farms():
@@ -302,6 +316,128 @@ def get_weather_forecast():
     return payload
 
 
+def _get_tdx_token():
+    now = time.monotonic()
+    if _tdx_token_cache["token"] and now < _tdx_token_cache["expires"]:
+        return _tdx_token_cache["token"]
+    client_id = os.getenv("TDX_CLIENT_ID")
+    client_secret = os.getenv("TDX_CLIENT_SECRET")
+    if not client_id or not client_secret:
+        raise RuntimeError("尚未設定 TDX_CLIENT_ID 與 TDX_CLIENT_SECRET")
+    response = requests.post(
+        TDX_TOKEN_URL,
+        data={"grant_type": "client_credentials", "client_id": client_id, "client_secret": client_secret},
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        timeout=8,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    token = payload.get("access_token")
+    if not token:
+        raise ValueError("TDX 認證回應沒有 access_token")
+    expires_in = int(payload.get("expires_in", 3600))
+    _tdx_token_cache.update(token=token, expires=now + max(1, expires_in - 60))
+    return token
+
+
+def _localized(value):
+    if isinstance(value, dict):
+        return value.get("Zh_tw") or value.get("zh_tw") or value.get("En") or value.get("en") or ""
+    return value or ""
+
+
+def _tdx_estimated_route(route, token, kind=None):
+    kind = kind or route["kind"]
+    if kind == "City":
+        path = f"{TDX_API_ROOT}/EstimatedTimeOfArrival/City/MiaoliCounty/{route['api_name']}"
+    else:
+        path = f"{TDX_API_ROOT}/EstimatedTimeOfArrival/InterCity/{route['api_name']}"
+    response = requests.get(path, headers={"Authorization": f"Bearer {token}"}, params={"$format": "JSON"}, timeout=8)
+    response.raise_for_status()
+    payload = response.json()
+    return payload if isinstance(payload, list) else []
+
+
+def _arrival_state(item):
+    stop_status = item.get("StopStatus")
+    try:
+        stop_status = int(stop_status)
+    except (TypeError, ValueError):
+        stop_status = None
+    if stop_status == 1:
+        return "尚未發車"
+    if stop_status == 2:
+        return "交通管制不停靠"
+    if stop_status == 3:
+        return "末班已過"
+    estimate = item.get("EstimateTime")
+    if estimate is not None:
+        try:
+            seconds = max(0, int(estimate))
+            if seconds <= 60:
+                return "進站中"
+            return f"約 {max(1, (seconds + 59) // 60)} 分後進站"
+        except (TypeError, ValueError):
+            pass
+    return "目前未提供預估到站時間"
+
+
+def _route_stops(route, records):
+    relevant = []
+    for item in records:
+        route_label = str(_localized(item.get("RouteName")))
+        subroute_label = str(_localized(item.get("SubRouteName")))
+        combined_route = f"{route_label} {subroute_label} {item.get('RouteID', '')} {item.get('SubRouteID', '')}".upper()
+        if route["code"] == "5656A":
+            if "5656A" not in combined_route:
+                continue
+        elif route["code"] == "5656" and "5656A" in combined_route:
+            continue
+        stop_name = str(_localized(item.get("StopName")))
+        if route["stops"] and not any(keyword in stop_name for keyword in route["stops"]):
+            continue
+        try:
+            direction_number = int(item.get("Direction", 0))
+        except (TypeError, ValueError):
+            direction_number = 0
+        direction = "往程" if direction_number == 0 else "返程" if direction_number == 1 else "環狀／其他方向"
+        relevant.append({"stop_name": stop_name or "站名未提供", "direction": direction, "status": _arrival_state(item)})
+    return relevant[:8]
+
+
+def get_tdx_route_status(force_refresh=False):
+    now = time.monotonic()
+    if not force_refresh and _tdx_routes_cache["payload"] is not None and now < _tdx_routes_cache["expires"]:
+        return _tdx_routes_cache["payload"]
+    try:
+        token = _get_tdx_token()
+    except Exception as exc:
+        app.logger.warning("TDX authentication unavailable: %s", exc)
+        token = None
+
+    output_routes = []
+    updated_at = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
+    for route in TDX_ROUTES:
+        route_output = {**route, "stops_live": [], "is_live": False, "message": "即時動態暫不可用，請參考官方路線時刻表。"}
+        if token:
+            try:
+                records = _tdx_estimated_route(route, token)
+                stops_live = _route_stops(route, records)
+                if route["code"] == "101B" and not stops_live:
+                    records = _tdx_estimated_route(route, token, kind="InterCity")
+                    stops_live = _route_stops(route, records)
+                if stops_live:
+                    route_output.update(stops_live=stops_live, is_live=True, message="")
+                else:
+                    route_output["message"] = "TDX 目前沒有回傳重點站牌到站資料，請查看官方路線時刻表。"
+            except Exception as exc:
+                app.logger.warning("TDX route %s unavailable: %s", route["code"], exc)
+        output_routes.append(route_output)
+    payload = {"updated_at": updated_at, "routes": output_routes}
+    _tdx_routes_cache.update(payload=payload, expires=now + TDX_CACHE_SECONDS)
+    return payload
+
+
 @app.get("/")
 def index():
     return render_template("index.html")
@@ -328,7 +464,7 @@ def guide():
 
 @app.get("/traffic")
 def traffic():
-    return render_template("traffic.html")
+    return render_template("traffic.html", route_catalog=TDX_ROUTES)
 
 
 @app.get("/api/farms")
@@ -346,6 +482,19 @@ def weekly_weather_api():
     data = get_weather_forecast()
     return jsonify({"is_mock": data["is_mock"], "hint": data["hint"], "location": data["location"],
                     "updated_at": data["updated_at"], "forecasts": data.get("week_forecasts", [])})
+
+
+@app.get("/api/transport/routes")
+def transport_routes_api():
+    try:
+        return jsonify(get_tdx_route_status(force_refresh=request.args.get("refresh") == "1"))
+    except Exception as exc:
+        app.logger.exception("TDX transport route status failed: %s", exc)
+        updated_at = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
+        return jsonify({"updated_at": updated_at, "routes": [
+            {**route, "stops_live": [], "is_live": False, "message": "即時動態暫不可用，請參考官方路線時刻表。"}
+            for route in TDX_ROUTES
+        ]})
 
 
 @app.get("/health")
