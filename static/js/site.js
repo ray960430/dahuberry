@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
+  let currentWeatherData = null;
   const weatherList = document.querySelector('#weather-forecast-list');
   if (weatherList) {
     const status = document.querySelector('#weather-loading');
@@ -6,13 +7,11 @@ document.addEventListener('DOMContentLoaded', () => {
     fetch('/api/weather')
       .then(response => { if (!response.ok) throw new Error('forecast unavailable'); return response.json(); })
       .then(data => {
+        currentWeatherData = data;
         status.textContent = `更新時間：${new Date(data.updated_at).toLocaleString('zh-TW', { hour12: false })}`;
         mockHint.hidden = !data.is_mock;
         if (data.is_mock) mockHint.textContent = `模擬資料｜${data.hint}`;
         weatherList.innerHTML = (data.forecasts || []).map(item => `<article class="weather-forecast-card"><span>${item.time}</span><strong>${item.weather}</strong><b>${item.temperature ?? '—'}°C</b><small>降雨機率 ${item.rain_probability ?? '—'}%</small></article>`).join('');
-        const rain = Number(data.forecasts?.[0]?.rain_probability);
-        const condition = document.querySelector('#trip-planner [name="weather"]');
-        if (condition && Number.isFinite(rain) && rain >= 40) condition.value = 'rain';
       })
       .catch(() => {
         status.textContent = '預報暫時無法載入，請查看中央氣象署官方頁面。';
@@ -78,16 +77,33 @@ document.addEventListener('DOMContentLoaded', () => {
     form.addEventListener('submit', event => {
       event.preventDefault();
       const time = form.elements.time.value;
-      const weather = form.elements.weather.value;
-      const dateValue = new Date(`${form.elements.date.value}T00:00:00`);
+      const dateString = form.elements.date.value;
+      const dateValue = new Date(`${dateString}T00:00:00`);
       const weekend = [0, 6].includes(dateValue.getDay());
       const tips = [];
       if (time === 'morning') tips.push('上午時段較適合安排採果，先向園區確認入園時間與果況。');
       if (time === 'peak') tips.push('中午前後預留交通與停車時間，熱門園區先確認預約方式。');
       if (time === 'afternoon') tips.push('午後出發前先詢問園區是否仍開放採果，並安排好回程。');
-      if (weather === 'rain') tips.push('雨天穿止滑鞋、攜帶雨具，優先詢問溫室遮蔽或高架園區。');
-      if (weather === 'after-rain') tips.push('連日降雨後先確認果況，可優先挑選溫室遮蔽或鋪設防水布、稻殼的高架園區。');
-      if (weather === 'sunny') tips.push('晴天做好防曬與補水，攜帶淺盒或保冷袋減少草莓擠壓。');
+      const targetHour = time === 'morning' ? 9 : time === 'peak' ? 12 : 15;
+      const matchingForecasts = (currentWeatherData?.forecasts || []).filter(item => String(item.time).startsWith(dateString));
+      const forecast = matchingForecasts.sort((a, b) => {
+        const hour = item => Number(String(item.time).slice(11, 13)) || 0;
+        return Math.abs(hour(a) - targetHour) - Math.abs(hour(b) - targetHour);
+      })[0];
+      if (currentWeatherData?.is_mock) {
+        tips.push('目前天氣署預報尚未連線成功，畫面為備援情境；出發前請再查看中央氣象署最新預報。');
+      } else if (forecast) {
+        const rainProbability = Number(forecast.rain_probability);
+        const weatherText = String(forecast.weather || '');
+        const rainExpected = (Number.isFinite(rainProbability) && rainProbability >= 40) || /雨|雷/.test(weatherText);
+        const weatherSummary = `所選時段預報：${weatherText || '天氣現象資料未提供'}，${forecast.temperature ?? '氣溫資料未提供'}°C，降雨機率 ${forecast.rain_probability ?? '未提供'}%。`;
+        tips.push(weatherSummary);
+        if (rainExpected) tips.push('預報有降雨機會，建議穿止滑鞋、攜帶雨具，並優先詢問有溫室遮蔽或高架設施的園區。');
+        else if (/晴/.test(weatherText)) tips.push('預報時段較晴，記得防曬補水，並用淺盒或保冷袋減少草莓擠壓。');
+        else tips.push('出發前再確認園區果況與天氣變化，準備合適雨具及外套。');
+      } else {
+        tips.push('所選日期超出目前預報涵蓋範圍，建議出發前再查中央氣象署最新預報。');
+      }
       if (weekend) tips.push('出發日期落在週末，建議先確認預約規定、交通與停車安排。');
       result.innerHTML = `<span class="feature-icon">🧭</span><span class="eyebrow">YOUR TRIP NOTES</span><h3>${dateValue.toLocaleDateString('zh-TW')} 行前提醒</h3><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul><a class="button button-primary has-meijie" href="/farms#farm-grid">依條件找園區 →<img class="button-mascot" src="${form.dataset.meijiePoint}" alt="" aria-hidden="true"></a>`;
     });
