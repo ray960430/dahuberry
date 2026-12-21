@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
   let currentWeatherData = null;
+  const comfortTone = text => /冷|寒意/.test(text) ? 'comfort-cool' : /熱|中暑/.test(text) ? 'comfort-warm' : 'comfort-mild';
   const weatherList = document.querySelector('#weather-forecast-list');
   if (weatherList) {
     const status = document.querySelector('#weather-loading');
@@ -12,9 +13,8 @@ document.addEventListener('DOMContentLoaded', () => {
         status.textContent = `更新時間：${new Date(data.updated_at).toLocaleString('zh-TW', { hour12: false })}`;
         mockHint.hidden = !data.is_mock;
         if (data.is_mock) mockHint.textContent = `模擬資料｜${data.hint}`;
-        weatherList.innerHTML = (data.forecasts || []).map(item => `<article class="weather-forecast-card"><span>${item.time}</span><strong>${item.weather}</strong><b>${item.temperature ?? '—'}°C</b><small>降雨機率 ${item.rain_probability ?? '—'}%</small></article>`).join('');
+        weatherList.innerHTML = (data.forecasts || []).map(item => `<article class="weather-forecast-card"><div class="forecast-card-top"><span>${item.time}</span><span class="comfort-badge ${comfortTone(item.comfort || '')}">${item.comfort || '資料未提供'}</span></div><strong>${item.weather}</strong><b>${item.temperature ?? '—'}°C</b><small>降雨機率 ${item.rain_probability ?? '—'}%</small></article>`).join('');
         if (weeklyGrid) {
-          const comfortTone = text => /冷|寒意/.test(text) ? 'comfort-cool' : /熱|中暑/.test(text) ? 'comfort-warm' : 'comfort-mild';
           const renderPeriod = period => `<div class="weekly-period"><div class="weekly-period-top"><strong>${period.label}</strong><span class="comfort-badge ${comfortTone(period.comfort || '')}">${period.comfort || '資料未提供'}</span></div><p class="weekly-weather-condition">${period.weather || '天氣現象資料未提供'}</p><p class="weekly-temperature">${period.temperature || '—'}</p><small>降雨機率 ${period.rain_probability ?? '—'}%</small></div>`;
           weeklyGrid.innerHTML = (data.week_forecasts || []).map(day => `<article class="weekly-day-card"><h3>${day.date}</h3><div class="weekly-periods">${renderPeriod(day.day)}${renderPeriod(day.night)}</div></article>`).join('') || '<p class="weather-load-error">目前沒有一週預報資料。</p>';
         }
@@ -25,6 +25,20 @@ document.addEventListener('DOMContentLoaded', () => {
         if (weeklyGrid) weeklyGrid.innerHTML = '<p class="weather-load-error">目前無法顯示一週預報資料。</p>';
       });
   }
+
+  document.querySelectorAll('[data-forecast-toggle]').forEach(button => {
+    button.addEventListener('click', () => {
+      const region = document.getElementById(button.getAttribute('aria-controls'));
+      if (!region) return;
+      const expanded = button.getAttribute('aria-expanded') !== 'true';
+      region.hidden = !expanded;
+      button.setAttribute('aria-expanded', String(expanded));
+      button.setAttribute('aria-label', `${expanded ? '收合' : '展開'}${button.dataset.regionLabel}`);
+      button.textContent = expanded ? '−' : '+';
+    });
+    const regionId = button.getAttribute('aria-controls');
+    button.dataset.regionLabel = regionId === 'weather-forecast-content' ? '72 小時預報' : '未來 7 天預報';
+  });
 
   const menu = document.querySelector('.menu-toggle');
   const nav = document.querySelector('.main-nav');
@@ -92,25 +106,54 @@ document.addEventListener('DOMContentLoaded', () => {
       if (time === 'peak') tips.push('中午前後預留交通與停車時間，熱門園區先確認預約方式。');
       if (time === 'afternoon') tips.push('午後出發前先詢問園區是否仍開放採果，並安排好回程。');
       const targetHour = time === 'morning' ? 9 : time === 'peak' ? 12 : 15;
-      const matchingForecasts = (currentWeatherData?.forecasts || []).filter(item => String(item.time).startsWith(dateString));
-      const forecast = matchingForecasts.sort((a, b) => {
-        const hour = item => Number(String(item.time).slice(11, 13)) || 0;
-        return Math.abs(hour(a) - targetHour) - Math.abs(hour(b) - targetHour);
-      })[0];
-      if (currentWeatherData?.is_mock) {
-        tips.push('目前天氣署預報尚未連線成功，畫面為備援情境；出發前請再查看中央氣象署最新預報。');
-      } else if (forecast) {
-        const rainProbability = Number(forecast.rain_probability);
-        const weatherText = String(forecast.weather || '');
-        const rainExpected = (Number.isFinite(rainProbability) && rainProbability >= 40) || /雨|雷/.test(weatherText);
-        const weatherSummary = `所選時段預報：${weatherText || '天氣現象資料未提供'}，${forecast.temperature ?? '氣溫資料未提供'}°C，降雨機率 ${forecast.rain_probability ?? '未提供'}%。`;
-        tips.push(weatherSummary);
-        if (rainExpected) tips.push('預報有降雨機會，建議穿止滑鞋、攜帶雨具，並優先詢問有溫室遮蔽或高架設施的園區。');
-        else if (/晴/.test(weatherText)) tips.push('預報時段較晴，記得防曬補水，並用淺盒或保冷袋減少草莓擠壓。');
-        else tips.push('出發前再確認園區果況與天氣變化，準備合適雨具及外套。');
+      const todayString = currentWeatherData?.updated_at?.slice(0, 10) || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
+      const [todayYear, todayMonth, todayDay] = todayString.split('-').map(Number);
+      const [selectedYear, selectedMonth, selectedDay] = dateString.split('-').map(Number);
+      const dayOffset = Math.round((Date.UTC(selectedYear, selectedMonth - 1, selectedDay) - Date.UTC(todayYear, todayMonth - 1, todayDay)) / 86400000);
+      if (dayOffset >= 0 && dayOffset <= 2) {
+        const matchingForecasts = (currentWeatherData?.forecasts || []).filter(item => String(item.time).startsWith(dateString));
+        const forecast = matchingForecasts.sort((a, b) => {
+          const hour = item => Number(String(item.time).slice(11, 13)) || 0;
+          return Math.abs(hour(a) - targetHour) - Math.abs(hour(b) - targetHour);
+        })[0];
+        if (forecast) {
+          const rainProbability = Number(forecast.rain_probability);
+          const weatherText = String(forecast.weather || '');
+          const rainExpected = (Number.isFinite(rainProbability) && rainProbability >= 40) || /雨|雷/.test(weatherText);
+          const comfort = forecast.comfort || '資料未提供';
+          const weatherSummary = `72 小時預報：${weatherText || '天氣現象資料未提供'}，${forecast.temperature ?? '氣溫資料未提供'}°C，降雨機率 ${forecast.rain_probability ?? '未提供'}%，舒適度 ${comfort}。`;
+          tips.push(weatherSummary);
+          if (rainExpected) tips.push('預報有降雨機會，建議穿止滑鞋、攜帶雨具，並優先詢問有溫室遮蔽或高架設施的園區。');
+          else if (/晴/.test(weatherText)) tips.push('預報時段較晴，記得防曬補水，並用淺盒或保冷袋減少草莓擠壓。');
+          else tips.push('出發前再確認園區果況與天氣變化，準備合適雨具及外套。');
+          if (/冷|寒意/.test(comfort)) tips.push('舒適度偏涼，建議加帶薄外套。');
+        } else {
+          tips.push('所選時段的 72 小時預報資料不足，建議出發前再查中央氣象署最新預報。');
+        }
+      } else if (dayOffset >= 3 && dayOffset <= 6) {
+        const weeklyDay = currentWeatherData?.week_forecasts?.[dayOffset];
+        const period = weeklyDay?.day;
+        if (period) {
+          const night = weeklyDay.night;
+          const rainProbability = Number(period.rain_probability);
+          const weatherText = String(period.weather || '');
+          const comfort = period.comfort || '資料未提供';
+          const rainExpected = (Number.isFinite(rainProbability) && rainProbability >= 40) || /雨|雷/.test(weatherText);
+          tips.push(`一週預報白天：${weatherText || '天氣現象資料未提供'}，${period.temperature || '溫度資料未提供'}，降雨機率 ${period.rain_probability ?? '未提供'}%，舒適度 ${comfort}。`);
+          if (night) tips.push(`晚上參考：${night.weather || '天氣現象資料未提供'}，${night.temperature || '溫度資料未提供'}，舒適度 ${night.comfort || '資料未提供'}。`);
+          if (rainExpected) tips.push('白天預報有降雨機會，建議帶雨具、穿止滑鞋，並優先詢問溫室或高架園區。');
+          else if (/冷|寒意/.test(comfort) || /冷|寒意/.test(night?.comfort || '')) tips.push('早晚體感偏涼，建議穿著方便增減的衣物並加帶薄外套。');
+          else if (/悶熱|易中暑|炎熱/.test(comfort)) tips.push('白天較悶熱，記得防曬、補充飲水並安排休息。');
+          else tips.push('依白天預報穿著輕便衣物，出發前再確認園區果況與最新天氣。');
+        } else {
+          tips.push('目前沒有該日期的一週預報資料，建議出發前再查看中央氣象署最新預報。');
+        }
+      } else if (dayOffset > 6) {
+        tips.push('所選日期超出目前中央氣象署預報涵蓋範圍，建議於出發前一週再回來查看最新預報，或先參考大湖草莓季歷年氣候安排行程。');
       } else {
-        tips.push('所選日期超出目前預報涵蓋範圍，建議出發前再查中央氣象署最新預報。');
+        tips.push('請選擇今天或之後的出發日期，再依預報規劃行程。');
       }
+      if (currentWeatherData?.is_mock) tips.push('目前顯示備援情境，請於出發前查看中央氣象署最新預報。');
       if (weekend) tips.push('出發日期落在週末，建議先確認預約規定、交通與停車安排。');
       result.innerHTML = `<span class="feature-icon">🧭</span><span class="eyebrow">YOUR TRIP NOTES</span><h3>${dateValue.toLocaleDateString('zh-TW')} 行前提醒</h3><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul><a class="button button-primary has-meijie" href="/farms#farm-grid">依條件找園區 →<img class="button-mascot" src="${form.dataset.meijiePoint}" alt="" aria-hidden="true"></a>`;
     });
