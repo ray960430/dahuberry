@@ -1,6 +1,6 @@
 # 苗栗大湖莓好生活｜採莓行前規劃
 
-以 Flask、Jinja、原生 CSS 與 JavaScript 製作的響應式觀光指南提案。園區資料、天氣與價格均為展示用途，並非即時或官方資料。
+以 Flask、Jinja、原生 CSS 與 JavaScript 製作的響應式觀光指南。天氣頁透過伺服器讀取中央氣象署大湖鄉預報；園區與品種資料放在本機 JSON 檔。
 
 ## 專案結構
 
@@ -9,8 +9,11 @@ app.py
 requirements.txt
 templates/       首頁與四個功能頁
 static/css/      RWD 共用樣式
-static/js/       導覽、天氣看板、試算、篩選與狀態模擬
-data/farms.json  八筆園區示範資料
+static/js/       導覽、採果試算、園區篩選、交通分頁、莓姐互動
+static/images/   9 張品種圖、16 張指南圖與 4 張莓姐圖像
+data/farms.json       八座草莓園資料
+data/varieties.json   九種草莓圖鑑
+data/guide_cards.json 16 張單格指南的文案與排序
 ```
 
 ## 本機啟動
@@ -22,7 +25,11 @@ pip install -r requirements.txt
 python app.py
 ```
 
-開啟 <http://127.0.0.1:5000>。健康檢查：`/health`；示範天氣 API：`/api/weather`；園區 JSON：`/api/farms`。
+開啟 <http://127.0.0.1:5000>。健康檢查：`/health`；園區 JSON：`/api/farms`。
+
+天氣資料 API：`/api/weather`。請將中央氣象署會員授權碼設為環境變數 `CWA_API_KEY`（不要放入程式碼或提交到 Git）：PowerShell 可執行 `$env:CWA_API_KEY="你的授權碼"`。未設定金鑰或氣象署暫時無法連線時，頁面會顯示備援情境與提示。成功回應會在伺服器記憶體快取 30 分鐘。
+
+品種與 16 張圖解卡可各自展開，也提供分區全部展開／收合；首頁 FAQ 可逐題查看莓姐的詳細回答。
 
 ## GitHub 與 Render
 
@@ -33,10 +40,6 @@ python app.py
 | Runtime | Python 3 |
 | Build Command | `pip install -r requirements.txt` |
 | Start Command | `gunicorn app:app` |
-| Environment Variable | Render 自動提供 `PORT`；不需手動設定 |
+| Environment Variable | `CWA_API_KEY` 設為氣象署授權碼；Render 自動提供 `PORT` |
 
-目前沒有串接中央氣象署或其他第三方 API，也不需要 API 金鑰。天氣看板使用本機模擬資料，園區資料讀取 `data/farms.json`。日後要提供即時服務時，再新增 API 串接與金鑰設定。
-
-## 資訊核實提醒
-
-八筆草莓園的名稱、標籤、狀態、參考價格及位置均屬示範提案；電話與官方粉專欄位留白，地圖按鈕只會以名稱搜尋。交通路線、站點、停車與景點資訊也需以營運單位／主管機關的最新公告核實。管理員狀態切換只改變目前瀏覽器頁面，重新載入即還原，沒有登入、資料庫或伺服器寫入功能。
+天氣預報使用中央氣象署 F-D0047-013 鄉鎮預報資料集。畫面會顯示預報更新時間，資料為近期預報而非即時觀測。

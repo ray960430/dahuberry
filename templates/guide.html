@@ -1,8 +1,51 @@
-{% extends 'base.html' %}{% block title %}品種與採果攻略｜大湖莓好生活{% endblock %}{% block content %}
-<section class="page-hero"><div class="container"><span class="eyebrow">03 / STRAWBERRY GUIDE</span><h1>認識草莓，挑果更有把握</h1><p>品種風味會因產地、成熟度與栽培條件而異，以下為一般性介紹。</p></div></section>
-<section class="section container"><div class="section-heading"><div><span class="eyebrow">VARIETY NOTES</span><h2>常見品種圖鑑</h2></div><p>點選卡片展開特色。實際可採品種因園區與季節而異。</p></div><div class="variety-grid">
-{% set varieties=[('香水草莓','🍓','圓錐形、鮮紅亮澤。酸甜平衡、香氣明顯，是常見鮮食品種。','甜度 ●●●○○','香氣 ●●●●○'),('豐香／桃園 1 號','🍓','經典草莓香，果肉較柔軟；採後保存需更留意。','甜度 ●●●●○','香氣 ●●●●●'),('美姬草莓','🍓','常見描述為果形飽滿、口感較脆，帶有花果香。','甜度 ●●●●○','香氣 ●●●●○'),('戀香／苗栗 1 號','🍓','果形偏修長，成熟果風味甜香；不同園區栽培表現有差異。','甜度 ●●●●○','香氣 ●●●●○'),('白草莓：雪兔／玉兔','🤍','果色乳白至淡粉，香氣細緻；是否開放採果需先詢問園區。','甜度 ●●●○○','香氣 ●●●●○'),('紅顏／大湖選育品種','🍓','常被描述為色澤深紅、風味濃郁；名稱與實際品種請向園方確認。','甜度 ●●●●○','香氣 ●●●●○')] %}
-{% for name,icon,desc,sweet,aroma in varieties %}<details class="variety-card"><summary><span class="variety-art">{{ icon }}</span><span><small>品種小檔案</small><strong>{{ name }}</strong></span><span class="expand-mark">＋</span></summary><div class="variety-detail"><p>{{ desc }}</p><div class="flavor-row"><span>{{ sweet }}</span><span>{{ aroma }}</span></div></div></details>{% endfor %}
+{% extends 'base.html' %}
+{% block title %}03 品種與採果指南｜大湖莓好生活{% endblock %}
+{% macro small_guide_card(card, prefix, index) %}
+<article class="disclosure-card guide-card">
+  <img class="guide-card-image" src="{{ url_for('static', filename='images/guide/' ~ card.image) }}" alt="{{ card.title }}圖解" loading="lazy">
+  <button class="disclosure-trigger" type="button" aria-expanded="false" aria-controls="{{ prefix }}-{{ index }}" aria-label="展開{{ card.title }}">
+    <span class="disclosure-title">{{ card.title }}</span><span class="disclosure-plus" aria-hidden="true"></span>
+  </button>
+  <div class="disclosure-panel" id="{{ prefix }}-{{ index }}" aria-hidden="true" inert><div class="disclosure-inner"><p>{{ card.detail }}</p></div></div>
+</article>
+{% endmacro %}
+{% block content %}
+<section class="page-hero"><div class="container"><span class="eyebrow">03 / STRAWBERRY GUIDE</span><h1>九種草莓，從外觀到風味一次認識</h1><p>看懂果形、果色與香氣，挑到最合自己喜好的草莓。</p></div></section>
+
+<section class="section container guide-main-section">
+  <div class="section-heading disclosure-heading"><div><span class="eyebrow">NINE VARIETIES</span><h2>草莓品種圖鑑</h2><p>先看圖和品種定位，點開卡片標題查看完整特徵、風味與產區資訊。</p></div><button class="expand-all" type="button" data-disclosure-all>全部展開</button></div>
+  <div class="variety-grid" data-disclosure-scope>
+  {% for variety in varieties %}
+    {% set title_parts = variety.name.split('（', 1) %}
+    {% set card_id = 'variety-detail-' ~ loop.index %}
+    <article class="disclosure-card variety-card" data-mascot-tip="{{ variety.name }}。{{ variety.origin }}">
+      <img class="variety-image" src="{{ url_for('static', filename='images/varieties/' ~ variety.image) }}" alt="{{ variety.name }}草莓外觀" loading="lazy">
+      <button class="disclosure-trigger variety-trigger" type="button" aria-expanded="false" aria-controls="{{ card_id }}" aria-label="展開{{ variety.name }}">
+        <span class="variety-title"><strong>{{ title_parts[0] }}</strong><small>{{ title_parts[1].rstrip('）') if title_parts|length > 1 else '' }}</small></span><span class="disclosure-plus" aria-hidden="true"></span>
+      </button>
+      <div class="disclosure-panel" id="{{ card_id }}" aria-hidden="true" inert><div class="disclosure-inner"><ul class="variety-facts"><li><strong>外觀特徵</strong><span>{{ variety.appearance }}</span></li><li><strong>口感與香氣</strong><span>{{ variety.flavor }}</span></li><li><strong>產區與提醒</strong><span>{{ variety.origin }}</span></li></ul></div></div>
+    </article>
+  {% endfor %}
+  </div>
+</section>
+
+<section class="section section-tint"><div class="container">
+  <div class="section-heading"><div><span class="eyebrow">PICK WITH CARE</span><h2>挑果與採果指南</h2></div><p>每張圖解都可單獨展開，依序掌握挑果、採摘與園區禮儀。</p></div>
+  {% for group_name in ['good', 'avoid', 'etiquette'] %}
+    {% set group = guide_groups[group_name] %}
+    <section class="guide-subsection">
+      <div class="disclosure-heading subsection-heading"><div><h3>{{ group.title }}</h3><p>{{ group.subtitle }}</p></div><button class="expand-all" type="button" data-disclosure-all>全部展開</button></div>
+      <div class="guide-card-grid" data-disclosure-scope>
+      {% for card in group.cards %}{{ small_guide_card(card, group_name ~ '-card', loop.index) }}{% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+  <aside class="guide-callout" data-mascot-tip="戀香草莓蒂頭旁的微白留白是品種特徵，不是沒有成熟；採果時也要愛護花朵與幼果。"><img src="{{ url_for('static', filename='images/mascot/meijie.jpeg') }}" alt="莓姐"><p>莓姐小提醒：戀香草莓蒂頭微白是天生的，不是沒熟喔！採果時也別碰傷花朵和幼果。</p></aside>
 </div></section>
-<section class="section section-tint"><div class="container"><div class="section-heading"><div><span class="eyebrow">PICK WITH CARE</span><h2>好果觀察清單</h2></div><p>「越大越甜」不是挑選草莓的唯一標準。</p></div><div class="compare-grid"><article class="compare-card good"><span class="compare-icon">✓</span><h3>可以留意的狀態</h3><ul><li>顏色均勻、有自然光澤</li><li>蒂頭翠綠、挺立</li><li>果實飽滿，表面乾爽完整</li><li>依當季風味挑選成熟度</li></ul></article><article class="compare-card avoid"><span class="compare-icon">!</span><h3>建議避開的狀態</h3><ul><li>蒂頭周圍仍大片青白</li><li>蒂頭枯黃或萎縮</li><li>表皮暗沉、軟爛或出水</li><li>有蟲咬、白色霉斑或異味</li></ul></article></div></div></section>
-<section class="section container"><div class="section-heading"><div><span class="eyebrow">PICKING ETIQUETTE</span><h2>採果小禮儀與保存</h2></div></div><div class="steps-grid"><article class="step-card"><span>01</span><h3>輕拿輕放</h3><p>依園區提供的方式採摘，避免捏壓果肉或拉扯植株；需要剪刀時請使用園方提供的工具。</p></article><article class="step-card"><span>02</span><h3>愛護花朵</h3><p>不要碰觸或摘除花朵、幼果，並沿指定動線行走，不跨越畦面。</p></article><article class="step-card"><span>03</span><h3>採前先問</h3><p>入園前確認計價方式、容器重量、可採範圍與是否可試吃，並遵守園方規定。</p></article><article class="step-card"><span>04</span><h3>回家再清洗</h3><p>吃多少洗多少；未洗果實保持乾燥、蒂頭朝下單層冷藏，儘早食用。</p></article></div></section>{% endblock %}
+
+<section class="section container"><div class="section-heading"><div><span class="eyebrow">FRESH AT HOME</span><h2>帶回家後的清洗與保存</h2><p>洗多少、怎麼放都能分卡片展開，方便回家時快速查找。</p></div></div>
+  {% set group = guide_groups['care'] %}
+  <div class="disclosure-heading subsection-heading"><div><h3>{{ group.subtitle }}</h3></div><button class="expand-all" type="button" data-disclosure-all>全部展開</button></div>
+  <div class="guide-card-grid" data-disclosure-scope>{% for card in group.cards %}{{ small_guide_card(card, 'care-card', loop.index) }}{% endfor %}</div>
+</section>
+{% endblock %}
