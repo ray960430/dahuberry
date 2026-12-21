@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (weatherList) {
     const status = document.querySelector('#weather-loading');
     const mockHint = document.querySelector('#weather-mock-hint');
+    const weeklyGrid = document.querySelector('#weekly-weather-grid');
     fetch('/api/weather')
       .then(response => { if (!response.ok) throw new Error('forecast unavailable'); return response.json(); })
       .then(data => {
@@ -12,10 +13,16 @@ document.addEventListener('DOMContentLoaded', () => {
         mockHint.hidden = !data.is_mock;
         if (data.is_mock) mockHint.textContent = `模擬資料｜${data.hint}`;
         weatherList.innerHTML = (data.forecasts || []).map(item => `<article class="weather-forecast-card"><span>${item.time}</span><strong>${item.weather}</strong><b>${item.temperature ?? '—'}°C</b><small>降雨機率 ${item.rain_probability ?? '—'}%</small></article>`).join('');
+        if (weeklyGrid) {
+          const comfortTone = text => /冷|寒意/.test(text) ? 'comfort-cool' : /熱|中暑/.test(text) ? 'comfort-warm' : 'comfort-mild';
+          const renderPeriod = period => `<div class="weekly-period"><div class="weekly-period-top"><strong>${period.label}</strong><span class="comfort-badge ${comfortTone(period.comfort || '')}">${period.comfort || '資料未提供'}</span></div><p class="weekly-weather-condition">${period.weather || '天氣現象資料未提供'}</p><p class="weekly-temperature">${period.temperature || '—'}</p><small>降雨機率 ${period.rain_probability ?? '—'}%</small></div>`;
+          weeklyGrid.innerHTML = (data.week_forecasts || []).map(day => `<article class="weekly-day-card"><h3>${day.date}</h3><div class="weekly-periods">${renderPeriod(day.day)}${renderPeriod(day.night)}</div></article>`).join('') || '<p class="weather-load-error">目前沒有一週預報資料。</p>';
+        }
       })
       .catch(() => {
         status.textContent = '預報暫時無法載入，請查看中央氣象署官方頁面。';
         weatherList.innerHTML = '<p class="weather-load-error">目前無法顯示預報資料。</p>';
+        if (weeklyGrid) weeklyGrid.innerHTML = '<p class="weather-load-error">目前無法顯示一週預報資料。</p>';
       });
   }
 
