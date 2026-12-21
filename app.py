@@ -37,7 +37,7 @@ def load_guide_cards():
 def _mock_weather(reason="目前顯示備援天氣情境；請以中央氣象署預報為準。"):
     now = datetime.now(timezone(timedelta(hours=8)))
     forecasts = [
-        {"time": (now + timedelta(hours=3 * i)).strftime("%m/%d %H:%M"), "weather": ["多雲時晴", "晴時多雲", "短暫陣雨", "多雲"][(i // 2) % 4], "temperature": 20 + (i % 5), "rain_probability": 20 if i % 3 else 50}
+        {"time": (now + timedelta(hours=3 * i)).strftime("%m/%d %H:%M"), "weather": ["多雲時晴", "晴時多雲", "短暫陣雨", "多雲"][(i // 2) % 4], "temperature": 20 + (i % 5), "rain_probability": 20 if i % 3 else 50, "comfort": "稍有寒意" if i % 3 == 0 else "舒適"}
         for i in range(8)
     ]
     week_forecasts = []
@@ -129,6 +129,8 @@ def _get_cwa_location(api_key, data_id):
 def _fetch_three_day(elements):
     wx = elements.get("Wx") or elements.get("天氣現象")
     temp = elements.get("T") or elements.get("溫度")
+    comfort = (elements.get("CI") or elements.get("ComfortIndex") or elements.get("舒適度指數")
+               or elements.get("舒適度指數描述") or elements.get("ComfortIndexDescription"))
     pop = (elements.get("PoP3h") or elements.get("PoP6h") or elements.get("PoP")
            or elements.get("3小時降雨機率") or elements.get("6小時降雨機率") or elements.get("降雨機率"))
     wx_times = _field(wx, "Time", "time", []) if wx else []
@@ -139,24 +141,32 @@ def _fetch_three_day(elements):
         for item in _element_series(temp)
         if _series_time(item)
     }
+    comfort_by_time = {
+        _time_key(_series_time(item)): _item_value(item, ("ComfortIndexDescription", "ComfortIndex", "舒適度指數描述"))
+        for item in _element_series(comfort)
+        if _series_time(item)
+    }
     forecasts = []
-    for index, item in enumerate(wx_times[:8]):
+    pop_times = _element_series(pop)
+    for index, item in enumerate(wx_times):
         phenomenon = _item_value(item, ("Weather", "WeatherDescription", "天氣現象")) or "資料未提供"
         start_time = _field(item, "StartTime", "startTime", "近期")
         end_time = _field(item, "EndTime", "endTime")
         display_time = str(start_time).replace("T", " ")[:16]
         if end_time and end_time != start_time:
             display_time += f"–{str(end_time).replace('T', ' ')[11:16]}"
-        rain_item = _element_series(pop)[min(index, len(_element_series(pop)) - 1)] if _element_series(pop) else None
+        rain_item = pop_times[min(index, len(pop_times) - 1)] if pop_times else None
+        comfort_value = comfort_by_time.get(_time_key(start_time))
         forecasts.append({"time": display_time, "weather": phenomenon,
                           "temperature": temperatures_by_time.get(_time_key(start_time)),
-                          "rain_probability": _item_value(rain_item, ("ProbabilityOfPrecipitation", "降雨機率")) if rain_item else None})
+                          "rain_probability": _item_value(rain_item, ("ProbabilityOfPrecipitation", "降雨機率")) if rain_item else None,
+                          "comfort": _comfort_label(comfort_value)})
     return forecasts
 
 
 def _comfort_label(value):
     text = str(value or "").strip()
-    if not text:
+    if text in ("", "-", "--"):
         return "資料未提供"
     if any(word in text for word in ("寒冷", "寒意", "冷")):
         return text
@@ -243,16 +253,16 @@ def _fetch_week(elements):
             values = groups.get((date_key, period_key), {})
             lows = values.get("minimum", [])
             highs = values.get("maximum", [])
-            temps = []
+            numeric_temps = []
             for raw in lows + highs + values.get("temperature", []):
                 try:
-                    temps.append(float(raw))
+                    numeric_temps.append((float(raw), raw))
                 except (TypeError, ValueError):
                     pass
             temp_range = None
-            if temps:
-                low = min(lows, key=lambda x: float(x)) if lows else min(temps)
-                high = max(highs, key=lambda x: float(x)) if highs else max(temps)
+            if numeric_temps:
+                low = min(((float(raw), raw) for raw in lows), default=min(numeric_temps), key=lambda pair: pair[0])[1]
+                high = max(((float(raw), raw) for raw in highs), default=max(numeric_temps), key=lambda pair: pair[0])[1]
                 temp_range = f"{low}°C ~ {high}°C" if float(low) != float(high) else f"{low}°C"
             weather_values = values.get("weather", [])
             comfort_values = values.get("comfort", [])
