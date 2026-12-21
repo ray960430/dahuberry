@@ -1,0 +1,14 @@
+{
+  "distance_method": "haversine_straight_line",
+  "farms": [
+    {"id":"liuho","name":"六合高架牛奶草莓農場","position":null,"outbound_stop_uid":null,"return_stop_uid":null,"alternative_stop_uid":null},
+    {"id":"hongyun","name":"鴻運高架草莓園","position":null,"outbound_stop_uid":null,"return_stop_uid":null,"alternative_stop_uid":null},
+    {"id":"wantan","name":"灣潭玫瑰草莓園","position":null,"outbound_stop_uid":null,"return_stop_uid":null,"alternative_stop_uid":null},
+    {"id":"suzuki","name":"紅色琉璃瓦 & SUZUKI GARDEN","position":null,"outbound_stop_uid":null,"return_stop_uid":null,"alternative_stop_uid":null},
+    {"id":"chipo","name":"赤坡草莓園","position":null,"outbound_stop_uid":null,"return_stop_uid":null,"alternative_stop_uid":null},
+    {"id":"hongxiang","name":"紅香草莓園","position":null,"outbound_stop_uid":null,"return_stop_uid":null,"alternative_stop_uid":null},
+    {"id":"mountain","name":"山之戀草莓園","position":null,"outbound_stop_uid":null,"return_stop_uid":null,"alternative_stop_uid":null},
+    {"id":"qiaohe","name":"巧合草莓園／名品牛奶草莓園","position":null,"outbound_stop_uid":null,"return_stop_uid":null,"alternative_stop_uid":null}
+  ],
+  "notes": "農場座標及方向性推薦站牌尚未由可核實資料確認；取得園區與站牌座標後可依此檔維護對照。不得以地址猜測座標。"
+}

@@ -1,0 +1,8 @@
+{
+  "timezone": "Asia/Taipei",
+  "routes": {
+    "101B": {"verified": false, "departures": {"weekday": [], "holiday": []}, "service_days": "待官方班表確認", "source": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=0737B&lan=C", "missing": "未能從可讀取的官方資料確認平日／假日各站發車時刻"},
+    "5663": {"verified": false, "departures": {"weekday": [], "holiday": []}, "service_days": "待官方班表確認", "source": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56630&rn=1797850336883&lan=C", "missing": "未能從可讀取的官方資料確認平日／假日各站發車時刻"},
+    "5661": {"verified": false, "departures": {"weekday": [], "holiday": []}, "service_days": "待官方班表確認", "source": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56610&rn=1797850354175&lan=C", "missing": "未能從可讀取的官方資料確認平日／假日各站發車時刻"}
+  }
+}
