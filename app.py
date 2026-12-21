@@ -42,34 +42,77 @@ def _mock_weather(reason="目前顯示備援天氣情境；請以中央氣象署
     return {"is_mock": True, "hint": reason, "location": "苗栗縣大湖鄉", "updated_at": now.isoformat(timespec="minutes"), "forecasts": forecasts}
 
 
+def _field(obj, upper_name, lower_name=None, default=None):
+    """Read CWA fields across the old lower-case and newer upper-case JSON shapes."""
+    if not isinstance(obj, dict):
+        return default
+    lower_name = lower_name or upper_name[:1].lower() + upper_name[1:]
+    return obj.get(upper_name, obj.get(lower_name, default))
+
+
 def _element_value(element, index):
-    times = element.get("time", []) if element else []
+    times = _field(element, "Time", "time", []) if element else []
     if not times:
         return None
     item = times[min(index, len(times) - 1)]
-    values = item.get("elementValue", [])
-    return values[0].get("value") if values else None
+    values = _field(item, "ElementValue", "elementValue", [])
+    if not values:
+        return None
+    return _field(values[0], "Value", "value")
 
 
 def _fetch_cwa_weather(api_key):
     response = requests.get(CWA_ENDPOINT, params={"Authorization": api_key, "format": "JSON", "LocationName": "大湖鄉"}, timeout=8)
     response.raise_for_status()
-    locations = response.json().get("records", {}).get("locations", [])
-    location = next((loc for group in locations for loc in group.get("location", []) if loc.get("locationName") == "大湖鄉"), None)
+    body = response.json()
+    records = _field(body, "Records", "records", {})
+    locations = _field(records, "Locations", "locations", [])
+    place_groups = locations if isinstance(locations, list) else [locations]
+    place_list = []
+    for group in place_groups:
+        grouped_locations = _field(group, "Location", "location", [])
+        if isinstance(grouped_locations, dict):
+            grouped_locations = [grouped_locations]
+        if isinstance(grouped_locations, list):
+            place_list.extend(place for place in grouped_locations if isinstance(place, dict))
+
+    def place_name(place):
+        return str(_field(place, "LocationName", "locationName", ""))
+
+    location = next((place for place in place_list if place_name(place) == "大湖鄉"), None)
+    if location is None:
+        location = next((place for place in place_list if "大湖" in place_name(place)), None)
+    if location is None and len(place_list) == 1:
+        location = place_list[0]
     if not location:
+        records_keys = list(records.keys())[:20] if isinstance(records, dict) else []
+        place_names = [place_name(place) for place in place_list[:8]]
+        app.logger.warning("CWA Dahu location not found; records keys=%s; first location names=%s", records_keys, place_names)
         raise ValueError("預報資料中找不到大湖鄉")
-    elements = {item.get("elementName"): item for item in location.get("weatherElement", [])}
+    weather_elements = _field(location, "WeatherElement", "weatherElement", [])
+    if isinstance(weather_elements, dict):
+        weather_elements = [weather_elements]
+    elements = {
+        _field(item, "ElementName", "elementName"): item
+        for item in weather_elements or []
+        if isinstance(item, dict)
+    }
     wx = elements.get("Wx") or elements.get("天氣現象")
     temp = elements.get("T") or elements.get("溫度")
     pop = elements.get("PoP3h") or elements.get("PoP6h") or elements.get("PoP") or elements.get("降雨機率")
-    wx_times = wx.get("time", []) if wx else []
+    wx_times = _field(wx, "Time", "time", []) if wx else []
     if not wx_times:
         raise ValueError("預報資料沒有天氣時段")
     forecasts = []
     for index, item in enumerate(wx_times[:8]):
-        values = item.get("elementValue", [])
-        phenomenon = next((v.get("value") for v in values if v.get("value")), "資料未提供")
-        forecasts.append({"time": item.get("startTime", "近期").replace("T", " ")[:16], "weather": phenomenon,
+        values = _field(item, "ElementValue", "elementValue", [])
+        phenomenon = next((_field(value, "Value", "value") for value in values if _field(value, "Value", "value")), "資料未提供")
+        start_time = _field(item, "StartTime", "startTime", "近期")
+        end_time = _field(item, "EndTime", "endTime")
+        display_time = str(start_time).replace("T", " ")[:16]
+        if end_time and end_time != start_time:
+            display_time += f"–{str(end_time).replace('T', ' ')[11:16]}"
+        forecasts.append({"time": display_time, "weather": phenomenon,
                           "temperature": _element_value(temp, index), "rain_probability": _element_value(pop, index)})
     now = datetime.now(timezone(timedelta(hours=8)))
     return {"is_mock": False, "hint": "", "location": "苗栗縣大湖鄉", "updated_at": now.isoformat(timespec="minutes"), "forecasts": forecasts}
