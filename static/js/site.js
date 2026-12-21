@@ -1,4 +1,78 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const routeGrid = document.querySelector('#tdx-route-grid');
+  const refreshRoutesButton = document.querySelector('#tdx-refresh');
+  const routeUpdatedAt = document.querySelector('#tdx-updated-at');
+  if (routeGrid) {
+    const renderStops = (container, stops) => {
+      container.replaceChildren();
+      stops.forEach(stop => {
+        const row = document.createElement('div');
+        row.className = 'tdx-live-stop';
+        const name = document.createElement('span');
+        name.className = 'tdx-live-stop-name';
+        name.textContent = `${stop.stop_name}｜${stop.direction}`;
+        const arrival = document.createElement('span');
+        arrival.className = 'tdx-live-arrival';
+        arrival.textContent = stop.status;
+        row.append(name, arrival);
+        container.append(row);
+      });
+    };
+
+    const refreshRouteStatus = async (forceRefresh = false) => {
+      if (refreshRoutesButton) {
+        refreshRoutesButton.disabled = true;
+        refreshRoutesButton.textContent = '更新中…';
+      }
+      try {
+        const response = await fetch(`/api/transport/routes${forceRefresh ? '?refresh=1' : ''}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error('route status unavailable');
+        const data = await response.json();
+        routeUpdatedAt.textContent = `最後更新：${new Date(data.updated_at).toLocaleString('zh-TW', { hour12: false })}`;
+        (data.routes || []).forEach(route => {
+          const card = routeGrid.querySelector(`[data-route-code="${CSS.escape(route.code)}"]`);
+          if (!card) return;
+          const summary = card.querySelector('[data-live-summary]');
+          const stopsContainer = card.querySelector('[data-live-stops]');
+          const message = card.querySelector('[data-live-message]');
+          const stops = route.stops_live || [];
+          summary.textContent = route.is_live ? `${stops.length} 個重點站牌有即時資料` : '目前顯示官方時刻表備援';
+          summary.classList.toggle('is-live', Boolean(route.is_live));
+          summary.classList.toggle('is-fallback', !route.is_live);
+          renderStops(stopsContainer, stops);
+          message.textContent = route.message || '';
+          message.hidden = Boolean(stops.length) && !route.message;
+        });
+      } catch (error) {
+        routeUpdatedAt.textContent = '即時資料暫時無法載入';
+        routeGrid.querySelectorAll('.tdx-route-card').forEach(card => {
+          card.querySelector('[data-live-summary]').textContent = '目前顯示官方時刻表備援';
+          card.querySelector('[data-live-summary]').classList.add('is-fallback');
+          card.querySelector('[data-live-message]').textContent = '即時動態連線暫不可用，請使用下方官方路線查詢。';
+        });
+      } finally {
+        if (refreshRoutesButton) {
+          refreshRoutesButton.disabled = false;
+          refreshRoutesButton.textContent = '重新整理';
+        }
+      }
+    };
+
+    routeGrid.querySelectorAll('[data-tdx-toggle]').forEach(button => {
+      button.addEventListener('click', () => {
+        const panel = document.getElementById(button.getAttribute('aria-controls'));
+        if (!panel) return;
+        const expanded = button.getAttribute('aria-expanded') !== 'true';
+        panel.hidden = !expanded;
+        button.setAttribute('aria-expanded', String(expanded));
+        button.querySelector('[data-toggle-sign]').textContent = expanded ? '－' : '＋';
+        button.querySelector('[data-toggle-label]').textContent = expanded ? '收合即時動態' : '查看即時動態';
+      });
+    });
+    refreshRoutesButton?.addEventListener('click', () => refreshRouteStatus(true));
+    refreshRouteStatus();
+  }
+
   let currentWeatherData = null;
   const comfortTone = text => /冷|寒意/.test(text) ? 'comfort-cool' : /熱|中暑/.test(text) ? 'comfort-warm' : 'comfort-mild';
   const weatherList = document.querySelector('#weather-forecast-list');
