@@ -1,10 +1,179 @@
 [
-  {"id":"liuho","name":"六合高架牛奶草莓農場","area":"台3線大湖酒莊沿線","price":"550–650 元／台斤","tags":["高架免彎腰","好停車","地面鋪防水布","附賣場"],"address":"苗栗縣大湖鄉","phone":"","facebook":"","visit_policy":"入園前請先聯繫園區，確認當日採果時段、計價方式與採果規定。"},
-  {"id":"hongyun","name":"鴻運高架草莓園","area":"台3線大湖酒莊沿線","price":"500–600 元／台斤","tags":["高架免彎腰","推車輪椅友善","好停車"],"address":"苗栗縣大湖鄉","phone":"","facebook":"","visit_policy":"入園前請先聯繫園區，確認當日採果時段、計價方式與採果規定。"},
-  {"id":"wantan","name":"灣潭玫瑰草莓園","area":"水尾／淋漓坪","price":"600–800 元／台斤","tags":["溫室／雨天可採","高架免彎腰","稀有品種：白草莓／美姬","寵物友善（需牽繩）"],"address":"苗栗縣大湖鄉","phone":"","facebook":"","visit_policy":"入園前請先聯繫園區，確認當日採果時段、計價方式與採果規定。"},
-  {"id":"suzuki","name":"紅色琉璃瓦 & SUZUKI GARDEN","area":"水尾／淋漓坪","price":"600–750 元／台斤","tags":["咖啡廳／下午茶","高架免彎腰","網美打卡"],"address":"苗栗縣大湖鄉","phone":"","facebook":"","visit_policy":"採果採預約安排，請先聯繫園區確認入園時段、計價方式與採果規定。"},
-  {"id":"chipo","name":"赤坡草莓園","area":"水尾／淋漓坪","price":"550–650 元／台斤","tags":["溫室／雨天可採","手作 DIY","親子友善"],"address":"苗栗縣大湖鄉","phone":"","facebook":"","visit_policy":"入園前請先聯繫園區，確認當日採果時段、計價方式與採果規定。"},
-  {"id":"hongxiang","name":"紅香草莓園","area":"馬拉邦山／東興高冷區","price":"650–850 元／台斤","tags":["稀有品種：白草莓／紅顏／大湖一號","高海拔"],"address":"苗栗縣大湖鄉","phone":"","facebook":"","visit_policy":"採果安排請先聯繫園區，確認預約方式、當日可採品種與計價方式。"},
-  {"id":"mountain","name":"山之戀草莓園","area":"薑麻園高海拔區","price":"600–750 元／台斤","tags":["稀有品種：美姬／紅顏","高架免彎腰","山景"],"address":"苗栗縣大湖鄉","phone":"","facebook":"","visit_policy":"入園前請先聯繫園區，確認當日採果時段、計價方式與採果規定。"},
-  {"id":"qiaohe","name":"巧合草莓園／名品牛奶草莓園","area":"台3線大湖酒莊沿線","price":"480–580 元／台斤","tags":["地面鋪稻穀不沾泥","牛奶酵素友善栽培","好停車"],"address":"苗栗縣大湖鄉","phone":"","facebook":"","visit_policy":"到訪前請先聯繫園區，確認當日果量、採果時段、計價方式與採果規定。"}
+  {
+    "id": "liuho",
+    "name": "六合高架牛奶草莓農場",
+    "area": "台3線大湖酒莊沿線",
+    "price": "550–650 元／台斤",
+    "tags": [
+      "高架免彎腰",
+      "好停車",
+      "地面鋪防水布",
+      "附賣場"
+    ],
+    "address": "苗栗縣大湖鄉富興村7鄰水尾2-23號",
+    "phone": "",
+    "facebook": "",
+    "visit_policy": "入園前請先聯繫園區，確認當日採果時段、計價方式與採果規定。",
+    "latitude": 24.443829,
+    "longitude": 120.873624,
+    "coordinate_source": "Google地圖地點座標",
+    "coordinate_source_url": "https://www.dahu.com.tw/liuho/",
+    "coordinate_checked": "2026-12-21",
+    "coordinate_confidence": "高",
+    "coordinate_note": "地址與大湖旅遊網一致"
+  },
+  {
+    "id": "hongyun",
+    "name": "鴻運高架草莓園",
+    "area": "台3線大湖酒莊沿線",
+    "price": "500–600 元／台斤",
+    "tags": [
+      "高架免彎腰",
+      "推車輪椅友善",
+      "好停車"
+    ],
+    "address": "苗栗縣大湖鄉義和村淋漓坪5鄰10號",
+    "phone": "",
+    "facebook": "",
+    "visit_policy": "入園前請先聯繫園區，確認當日採果時段、計價方式與採果規定。",
+    "latitude": 24.39077,
+    "longitude": 120.86758,
+    "coordinate_source": "公開地址地理編碼",
+    "coordinate_source_url": "https://www.kkday.com/zh-tw/blog/136077/asia-taiwan-miaoli-dahu-strawberry",
+    "coordinate_checked": "2026-12-21",
+    "coordinate_confidence": "中",
+    "coordinate_note": "地址已經使用者2026-12-21確認為義和村5鄰10號；座標為公開地址地理編碼近似值，部署前可點地圖連結再確認圖釘位置"
+  },
+  {
+    "id": "wantan",
+    "name": "灣潭玫瑰草莓園",
+    "area": "水尾／淋漓坪",
+    "price": "600–800 元／台斤",
+    "tags": [
+      "溫室／雨天可採",
+      "高架免彎腰",
+      "稀有品種：白草莓／美姬",
+      "寵物友善（需牽繩）"
+    ],
+    "address": "苗栗縣大湖鄉富興村1鄰水尾33-15號",
+    "phone": "",
+    "facebook": "",
+    "visit_policy": "入園前請先聯繫園區，確認當日採果時段、計價方式與採果規定。",
+    "latitude": 24.448143,
+    "longitude": 120.875162,
+    "coordinate_source": "地點資料庫精確座標",
+    "coordinate_source_url": "http://www.dahu.com.tw/RoseGarden/",
+    "coordinate_checked": "2026-12-21",
+    "coordinate_confidence": "高",
+    "coordinate_note": "與地址地理編碼結果一致"
+  },
+  {
+    "id": "suzuki",
+    "name": "紅色琉璃瓦 & SUZUKI GARDEN",
+    "area": "水尾／淋漓坪",
+    "price": "600–750 元／台斤",
+    "tags": [
+      "咖啡廳／下午茶",
+      "高架免彎腰",
+      "網美打卡"
+    ],
+    "address": "苗栗縣大湖鄉義和村淋漓坪96-6號",
+    "phone": "",
+    "facebook": "",
+    "visit_policy": "採果採預約安排，請先聯繫園區確認入園時段、計價方式與採果規定。",
+    "latitude": 24.387747,
+    "longitude": 120.863159,
+    "coordinate_source": "地點資料庫精確座標",
+    "coordinate_source_url": "https://dahured.wordpress.com/",
+    "coordinate_checked": "2026-12-21",
+    "coordinate_confidence": "高",
+    "coordinate_note": "公開名稱為SUHU Café，網站寫SUZUKI GARDEN，建議一併確認名稱"
+  },
+  {
+    "id": "chipo",
+    "name": "赤坡草莓園",
+    "area": "水尾／淋漓坪",
+    "price": "550–650 元／台斤",
+    "tags": [
+      "溫室／雨天可採",
+      "手作 DIY",
+      "親子友善"
+    ],
+    "address": "苗栗縣大湖鄉義和村淋漓坪7鄰69之1號",
+    "phone": "",
+    "facebook": "",
+    "visit_policy": "入園前請先聯繫園區，確認當日採果時段、計價方式與採果規定。",
+    "latitude": 24.382484,
+    "longitude": 120.869299,
+    "coordinate_source": "地點資料庫精確座標",
+    "coordinate_source_url": "https://www.walkerland.com.tw/article/view/408386",
+    "coordinate_checked": "2026-12-21",
+    "coordinate_confidence": "高",
+    "coordinate_note": "與地址地理編碼結果一致"
+  },
+  {
+    "id": "hongxiang",
+    "name": "紅香草莓園",
+    "area": "馬拉邦山／東興高冷區",
+    "price": "650–850 元／台斤",
+    "tags": [
+      "稀有品種：白草莓／紅顏／大湖一號",
+      "高海拔"
+    ],
+    "address": "苗栗縣大湖鄉栗林村薑麻園12之2號",
+    "phone": "",
+    "facebook": "",
+    "visit_policy": "採果安排請先聯繫園區，確認預約方式、當日可採品種與計價方式。",
+    "latitude": 24.387648,
+    "longitude": 120.825048,
+    "coordinate_source": "公開地點座標",
+    "coordinate_source_url": "https://www.dahu.com.tw/red/",
+    "coordinate_checked": "2026-12-21",
+    "coordinate_confidence": "中",
+    "coordinate_note": "位於薑麻園休閒農業區，網站區域標示為馬拉邦山／東興高冷區，建議確認；園區不在路邊，導航終點在聖衡宮附近"
+  },
+  {
+    "id": "mountain",
+    "name": "山之戀草莓園",
+    "area": "薑麻園高海拔區",
+    "price": "600–750 元／台斤",
+    "tags": [
+      "稀有品種：美姬／紅顏",
+      "高架免彎腰",
+      "山景"
+    ],
+    "address": "苗栗縣大湖鄉武榮村6鄰42號",
+    "phone": "",
+    "facebook": "",
+    "visit_policy": "入園前請先聯繫園區，確認當日採果時段、計價方式與採果規定。",
+    "latitude": 24.364927,
+    "longitude": 120.863361,
+    "coordinate_source": "公開地點座標",
+    "coordinate_source_url": "https://www.dahu.com.tw/lover/",
+    "coordinate_checked": "2026-12-21",
+    "coordinate_confidence": "高",
+    "coordinate_note": "與地址地理編碼結果一致；網站區域標示為薑麻園高海拔區，實際地址在武榮村，建議確認"
+  },
+  {
+    "id": "mingpin",
+    "name": "名品牛奶草莓園",
+    "area": "台3線大湖酒莊沿線",
+    "price": "480–580 元／台斤",
+    "tags": [
+      "地面鋪稻穀不沾泥",
+      "牛奶酵素友善栽培",
+      "好停車"
+    ],
+    "address": "苗栗縣大湖鄉富興村水尾坪4鄰49-10號",
+    "phone": "",
+    "facebook": "",
+    "visit_policy": "到訪前請先聯繫園區，確認當日果量、採果時段、計價方式與採果規定。",
+    "latitude": 24.44521,
+    "longitude": 120.8836,
+    "coordinate_source": "公開地址地理編碼",
+    "coordinate_source_url": "https://www.mingpinstrawberry.com/",
+    "coordinate_checked": "2026-12-21",
+    "coordinate_confidence": "中",
+    "coordinate_note": "使用者指定採用 CSV 第 8 列座標，數值原樣保留；信心程度為中。"
+  }
 ]
