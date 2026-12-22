@@ -366,6 +366,18 @@ def _tdx_estimated_route(route, token, kind=None):
     return payload if isinstance(payload, list) else []
 
 
+def _tdx_route_info(route, token, kind=None):
+    kind = kind or route["kind"]
+    if kind == "City":
+        path = f"{TDX_API_ROOT}/Route/City/MiaoliCounty/{route['api_name']}"
+    else:
+        path = f"{TDX_API_ROOT}/Route/InterCity/{route['api_name']}"
+    response = requests.get(path, headers={"Authorization": f"Bearer {token}"}, params={"$format": "JSON"}, timeout=8)
+    response.raise_for_status()
+    payload = response.json()
+    return payload if isinstance(payload, list) else []
+
+
 def _tdx_stops_of_route(route, token, kind=None):
     kind = kind or route["kind"]
     if kind == "City":
@@ -424,6 +436,17 @@ def _stop_position(item):
 
 
 def _planner_route_data(route, token):
+    route_records = []
+    try:
+        route_records = _tdx_route_info(route, token)
+    except Exception as exc:
+        app.logger.warning("TDX Route %s unavailable: %s", route["code"], exc)
+    if route["code"] == "101B" and not route_records:
+        try:
+            route_records = _tdx_route_info(route, token, kind="InterCity")
+        except Exception as exc:
+            app.logger.warning("TDX InterCity Route 101B unavailable: %s", exc)
+    app.logger.info("TDX diagnostic endpoint=Route route=%s raw_rows=%s identities=%s direction_counts=%s", route["code"], len(route_records), _route_identities(route_records), _direction_counts(route_records))
     raw_records = []
     stops_error = None
     try:
@@ -470,6 +493,8 @@ def _planner_route_data(route, token):
     except Exception as exc:
         app.logger.warning("TDX ETA %s unavailable: %s", route["code"], exc)
         eta_records = []
+    app.logger.info("TDX diagnostic endpoint=StopOfRoute route=%s raw_rows=%s identities=%s direction_counts=%s", route["code"], len(raw_records), _route_identities(raw_records), _direction_counts(records))
+    app.logger.info("TDX diagnostic endpoint=EstimatedTimeOfArrival route=%s raw_rows=%s identities=%s direction_counts=%s", route["code"], len(eta_records), _route_identities(eta_records), _direction_counts(eta_records))
     if route["code"] == "101B" and not eta_records:
         try:
             eta_records = _tdx_estimated_route(route, token, kind="InterCity")
@@ -503,17 +528,27 @@ def _planner_route_data(route, token):
                         route["code"], direction, len(raw_records), api_direction_counts, len(records), len(stops), len(eta_records), stops_error)
     schedules = []
     schedule_error = None
-    if route["code"] in {"101B", "5663", "5661"}:
+    schedule_kind_attempts = [route["kind"]] + (["InterCity"] if route["code"] == "101B" else [])
+    schedule_counts = {}
+    for schedule_kind in schedule_kind_attempts:
         try:
-            schedules = _tdx_schedule(route, token)
+            schedule_rows = _tdx_schedule(route, token, kind=schedule_kind)
+            unfiltered_schedule_count = len(schedule_rows)
+            if route["code"] == "5656A":
+                matching_variant = [row for row in schedule_rows if "5656A" in _route_text(row)]
+                schedule_rows = matching_variant
+            elif route["code"] == "5656":
+                schedule_rows = [row for row in schedule_rows if "5656A" not in _route_text(row)]
+            schedule_counts[schedule_kind] = len(schedule_rows)
+            app.logger.info("TDX diagnostic endpoint=Schedule route=%s kind=%s raw_rows=%s selected_rows=%s identities=%s direction_counts=%s",
+                            route["code"], schedule_kind, unfiltered_schedule_count, len(schedule_rows), _route_identities(schedule_rows), _direction_counts(schedule_rows))
+            if schedule_rows:
+                schedules = schedule_rows
+                break
         except Exception as exc:
-            schedule_error = str(exc)
-            app.logger.warning("TDX schedule %s unavailable: %s", route["code"], exc)
-        if route["code"] == "101B" and not schedules:
-            try:
-                schedules = _tdx_schedule(route, token, kind="InterCity")
-            except Exception as exc:
-                schedule_error = f"{schedule_error or ''}; InterCity fallback: {exc}".strip("; ")
+            schedule_counts[schedule_kind] = f"error: {exc}"
+            schedule_error = f"{schedule_error or ''}; {schedule_kind}: {exc}".strip("; ")
+            app.logger.warning("TDX schedule %s kind=%s unavailable: %s", route["code"], schedule_kind, exc)
     normalized_schedule = _normalize_schedule(schedules)
     return {"code": route["code"], "name": route["name"], "type": "live" if route["code"] in {"5656", "5656A", "5655"} else "schedule",
             "description": route["description"], "url": route["url"], "directions": by_direction,
@@ -521,7 +556,25 @@ def _planner_route_data(route, token):
             "stops_source": "TDX StopOfRoute" if raw_records else "專案既有重點站名備援",
             "diagnostics": {"raw_route_rows": len(raw_records), "api_direction_counts": api_direction_counts,
                             "flattened_records": len(records), "rendered_counts": {key: len(value) for key, value in by_direction.items()},
-                            "eta_records": len(eta_records), "stops_error": stops_error}}
+                            "eta_records": len(eta_records), "stops_error": stops_error,
+                            "schedule_rows_by_kind": schedule_counts, "schedule_rows": len(schedules)}}
+
+
+def _route_identities(rows):
+    values = []
+    for row in rows[:12]:
+        identity = {key: _localized(row.get(key)) for key in ("RouteName", "SubRouteName", "RouteID", "SubRouteID") if row.get(key) is not None}
+        if identity and identity not in values:
+            values.append(identity)
+    return values
+
+
+def _direction_counts(rows):
+    counts = {}
+    for row in rows:
+        direction = str(row.get("Direction", "missing"))
+        counts[direction] = counts.get(direction, 0) + 1
+    return counts
 
 
 def _normalize_schedule(rows):
@@ -534,16 +587,20 @@ def _normalize_schedule(rows):
             continue
         trip_id = row.get("TripID")
         key = (direction, trip_id)
-        current = trips.get(key)
-        if current is None or sequence < current["sequence"]:
-            trips[key] = {"sequence": sequence, "station": _localized(row.get("StopName")) or "發車站未提供",
-                          "time": row.get("DepartureTime") or row.get("ArrivalTime") or "",
-                          "days": {day: str(row.get(day, 0)).lower() in {"1", "true", "yes"} for day in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")}}
+        trip = trips.setdefault(key, {"direction": direction, "trip_id": trip_id, "stops": [],
+                          "days": {day: str(row.get(day, 0)).lower() in {"1", "true", "yes"} for day in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")}})
+        trip["stops"].append({"sequence": sequence, "stop_uid": row.get("StopUID"),
+                              "station": _localized(row.get("StopName")) or "站名未提供",
+                              "arrival_time": row.get("ArrivalTime") or "",
+                              "departure_time": row.get("DepartureTime") or ""})
     output = {0: {"weekday": [], "holiday": []}, 1: {"weekday": [], "holiday": []}}
     for (direction, _trip_id), trip in trips.items():
-        if not trip["time"] or direction not in output:
+        trip["stops"].sort(key=lambda stop: stop["sequence"])
+        origin = next((stop for stop in trip["stops"] if stop["departure_time"]), None)
+        if not origin or direction not in output:
             continue
-        value = {"time": trip["time"], "station": trip["station"]}
+        value = {"time": origin["departure_time"], "station": origin["station"],
+                 "trip_id": trip["trip_id"], "stops": trip["stops"]}
         if any(trip["days"][day] for day in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")):
             output[direction]["weekday"].append(value)
         if trip["days"]["Saturday"] or trip["days"]["Sunday"]:
@@ -610,11 +667,12 @@ def _recommend_stops(farms, routes):
                     key = (round(position["lat"], 5), round(position["lon"], 5))
                     candidate = grouped.setdefault(key, {"name": stop["name"], "position": position,
                                                           "distance_m": _distance_meters(farm_position, position),
-                                                          "routes": [], "stop_uids": []})
+                                                          "routes": [], "stop_uids": [], "stop_uids_by_route": {}})
                     if route["code"] not in candidate["routes"]:
                         candidate["routes"].append(route["code"])
                     if stop.get("stop_uid"):
                         candidate["stop_uids"].append(stop["stop_uid"])
+                        candidate["stop_uids_by_route"][route["code"]] = stop["stop_uid"]
                     candidate.setdefault("etas", {})[route["code"]] = stop.get("eta")
             candidates = list(grouped.values())
             candidates.sort(key=lambda item: item["distance_m"])

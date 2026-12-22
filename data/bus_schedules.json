@@ -1,33 +1,12 @@
 {
   "timezone": "Asia/Taipei",
-  "source": "TDX Schedule API；TDX 無資料時使用下列人工核對欄位",
+  "source": "TDX Schedule API；未能核實的班次留空，待依官方 TaiwanBus 資料人工補齊",
   "routes": {
-    "101B": {
-      "source_url": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=0737B&lan=C",
-      "checked_date": null,
-      "directions": {
-        "0": {"label": "往雪霸管理處／汶水", "departure_stop": "高鐵苗栗站", "weekday": [], "holiday": [], "service_days": "待核對"},
-        "1": {"label": "往高鐵苗栗站", "departure_stop": "雪霸管理處／汶水", "weekday": [], "holiday": [], "service_days": "待核對"}
-      },
-      "missing": "需補平日與假日所有發車時間、行駛日與官方核對日期"
-    },
-    "5663": {
-      "source_url": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56630&rn=1797850336883&lan=C",
-      "checked_date": null,
-      "directions": {
-        "0": {"label": "往卓蘭（大湖 → 卓蘭）", "departure_stop": "大湖", "weekday": [], "holiday": [], "service_days": "待核對"},
-        "1": {"label": "往大湖（卓蘭 → 大湖）", "departure_stop": "卓蘭", "weekday": [], "holiday": [], "service_days": "待核對"}
-      },
-      "missing": "需補平日與假日所有發車時間、行駛日與官方核對日期"
-    },
-    "5661": {
-      "source_url": "https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56610&rn=1797850354175&lan=C",
-      "checked_date": null,
-      "directions": {
-        "0": {"label": "往中興（大湖 → 中興）", "departure_stop": "大湖", "weekday": [], "holiday": [], "service_days": "待核對"},
-        "1": {"label": "往大湖（中興 → 大湖）", "departure_stop": "中興", "weekday": [], "holiday": [], "service_days": "待核對"}
-      },
-      "missing": "需補平日與假日所有發車時間、行駛日與官方核對日期"
-    }
+    "5656": {"source_url":"https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56560&rn=1797850049374&lan=C","checked_date":null,"directions":{"0":{"label":"往大湖（苗栗 → 大湖）","departure_stop":"苗栗","weekday":[],"holiday":[],"service_days":"待核對"},"1":{"label":"往苗栗（大湖 → 苗栗）","departure_stop":"大湖","weekday":[],"holiday":[],"service_days":"待核對"}},"missing":"待以官方班表核實兩方向班次"},
+    "5656A": {"source_url":"https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=5656A&rn=1797850635038&lan=C","checked_date":null,"directions":{"0":{"label":"往大湖（苗栗 → 大湖）","departure_stop":"苗栗","weekday":[],"holiday":[],"service_days":"待核對"},"1":{"label":"往苗栗（大湖 → 苗栗）","departure_stop":"大湖","weekday":[],"holiday":[],"service_days":"待核對"}},"missing":"部分班次繞駛學校／延駛南湖國小；待核實兩方向班次與行駛日"},
+    "101B": {"source_url":"https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=0737B&lan=C","checked_date":null,"directions":{"0":{"label":"往雪霸管理處／汶水","departure_stop":"高鐵苗栗站","weekday":[],"holiday":[],"service_days":"待核對"},"1":{"label":"往高鐵苗栗站","departure_stop":"雪霸管理處／汶水","weekday":[],"holiday":[],"service_days":"待核對"}},"missing":"待核實兩方向班次、起訖站與行駛日"},
+    "5655": {"source_url":"https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56550&rn=1797850309737&lan=C","checked_date":null,"directions":{"0":{"label":"往卓蘭（大湖 → 卓蘭）","departure_stop":"大湖","weekday":[],"holiday":[],"service_days":"待核對"},"1":{"label":"往大湖（卓蘭 → 大湖）","departure_stop":"卓蘭","weekday":[],"holiday":[],"service_days":"待核對"}},"missing":"待以官方班表核實兩方向班次"},
+    "5663": {"source_url":"https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56630&rn=1797850336883&lan=C","checked_date":null,"directions":{"0":{"label":"往卓蘭（大湖 → 卓蘭）","departure_stop":"大湖","weekday":[],"holiday":[],"service_days":"待核對"},"1":{"label":"往大湖（卓蘭 → 大湖）","departure_stop":"卓蘭","weekday":[],"holiday":[],"service_days":"待核對"}},"missing":"待核實兩方向班次、起訖站與行駛日"},
+    "5661": {"source_url":"https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?rno=56610&rn=1797850354175&lan=C","checked_date":null,"directions":{"0":{"label":"往中興（大湖 → 中興）","departure_stop":"大湖","weekday":[],"holiday":[],"service_days":"待核對"},"1":{"label":"往大湖（中興 → 大湖）","departure_stop":"中興","weekday":[],"holiday":[],"service_days":"待核對"}},"missing":"待核實兩方向班次、起訖站與行駛日"}
   }
 }

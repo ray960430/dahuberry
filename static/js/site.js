@@ -43,16 +43,47 @@ document.addEventListener('DOMContentLoaded', () => {
       : '';
     const mapsSearch = position => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${position.lat},${position.lon}`)}`;
     const walkingMap = (origin, destination) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${origin.lat},${origin.lon}`)}&destination=${encodeURIComponent(`${destination.lat},${destination.lon}`)}&travelmode=walking`;
-    function getDeparture(route, directionIndex) {
+    function taipeiClock(date = new Date()) {
+      const parts = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Taipei', year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
+      return Object.fromEntries(parts.filter(item => item.type !== 'literal').map(item => [item.type, item.value]));
+    }
+    function getDeparture(route, directionIndex, now = new Date(), recommendedStop = null) {
       const fromApi = route.schedule?.[directionIndex];
       const fromStatic = plannerData.static_schedules?.[route.code]?.directions?.[String(directionIndex)];
-      const dayType = ['Sat','Sun'].includes(new Intl.DateTimeFormat('en-US', {timeZone:'Asia/Taipei', weekday:'short'}).format(new Date())) ? 'holiday' : 'weekday';
-      const apiDepartures = fromApi?.[dayType] || [];
+      const today = taipeiClock(now);
+      const minutesNow = Number(today.hour) * 60 + Number(today.minute);
+      const dayType = ['Sat','Sun'].includes(today.weekday) ? 'holiday' : 'weekday';
       const staticDepartures = fromStatic?.[dayType] || [];
-      const departures = apiDepartures.length ? apiDepartures : staticDepartures.map(time => ({time, station:fromStatic?.departure_stop}));
-      const now = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Taipei', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).format(new Date());
-      const next = departures.find(item => item.time >= now);
-      return {origin:departures[0]?.station || fromStatic?.departure_stop || '發車站待確認', first:departures[0]?.time, last:departures.at(-1)?.time, next:next?.time, ended:departures.length > 0 && !next, dayType, service:fromStatic?.service_days || (apiDepartures.length ? '依 TDX 班表行駛日' : '待官方班表確認')};
+      const departures = (fromApi?.[dayType]?.length ? fromApi[dayType] : staticDepartures.map(value => typeof value === 'string' ? {time:value, station:fromStatic?.departure_stop} : value))
+        .filter(item => /^\d{2}:\d{2}/.test(item.time || '')).sort((a,b) => a.time.localeCompare(b.time));
+      const minuteOf = value => Number(value.slice(0,2)) * 60 + Number(value.slice(3,5));
+      const todayNext = departures.find(item => minuteOf(item.time) >= minutesNow);
+      let next = todayNext;
+      let tomorrow = false;
+      let dayOffset = 0;
+      let nextDayLabel = '今天';
+      if (!next) for (let offset = 1; offset <= 7 && !next; offset++) {
+        const date = new Date(now.getTime() + offset*24*60*60*1000);
+        const futureDay = taipeiClock(date);
+        const futureType = ['Sat','Sun'].includes(futureDay.weekday) ? 'holiday' : 'weekday';
+        const futureTrips = fromApi?.[futureType]?.length ? fromApi[futureType] : (fromStatic?.[futureType] || []).map(value => typeof value === 'string' ? {time:value, station:fromStatic?.departure_stop} : value);
+        next = futureTrips.filter(item => /^\d{2}:\d{2}/.test(item.time || '')).sort((a,b) => a.time.localeCompare(b.time))[0];
+        if (next) { dayOffset = offset; tomorrow = offset === 1; nextDayLabel = `${Number(futureDay.month)}/${Number(futureDay.day)}`; }
+      }
+      const origin = next?.station || departures[0]?.station || fromStatic?.departure_stop || '發車站待確認';
+      let arrival = null;
+      if (next && recommendedStop) {
+        const stop = (next.stops || []).find(item => (recommendedStop.stop_uid && item.stop_uid === recommendedStop.stop_uid) || (item.station && item.station === recommendedStop.name));
+        if (stop?.arrival_time && /^\d{2}:\d{2}/.test(stop.arrival_time)) {
+          let travelMinutes = minuteOf(stop.arrival_time) - minuteOf(next.time);
+          if (travelMinutes < 0) travelMinutes += 1440;
+          arrival = {time: stop.arrival_time.slice(0,5), minutes: travelMinutes};
+        }
+      }
+      return {origin, first:departures[0]?.time, last:departures.at(-1)?.time, next:next?.time, arrival,
+        wait: next ? (dayOffset ? dayOffset*1440 - minutesNow + minuteOf(next.time) : minuteOf(next.time) - minutesNow) : null,
+        ended:departures.length > 0 && !todayNext, missing:!departures.length, tomorrow, nextDayLabel,
+        dayType, service:fromStatic?.service_days || (fromApi?.[dayType]?.length ? '依 TDX 班表行駛日' : '官方班表尚待核實')};
     }
 
     function renderPlanner() {
@@ -76,7 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const confidenceNote = farmCoordinateNote(farmData);
       const recommendationContent = recommendation ? `<h3>${safe(recommendation.name)}</h3><p>${safe(recommendation.distance_label)}｜經過路線：${recommendation.routes.map(safe).join('、')}</p>
           <div class="planner-answer-routes">${recommendation.routes.map(code => { const row = routeRows.find(item => item.route.code === code); return row ? `<span class="route-chip"><strong>${safe(code)}</strong> ${routeTypeLabel(row.route,row.stops)}</span>` : ''; }).join('')}</div>
-          ${recommendation.routes.map(code => { const row=routeRows.find(item=>item.route.code===code); const stopEta=recommendation.etas?.[code]; if (!row) return ''; if (row.route.type==='schedule') { const dep=getDeparture(row.route,routeDirectionMap[code]?.[selectedDirection]??0); return `<p class="planner-next">${dep.next ? `下一班：${safe(dep.origin)}發車 ${safe(dep.next)}` : dep.ended ? '今日末班已過' : `班次尚未核實，請查看 ${safe(dep.origin)} 官方時刻表`}<small>${dep.first ? `首班 ${safe(dep.first)}／末班 ${safe(dep.last)}；` : ''}${safe(dep.service)}</small></p>`; } return `<p class="planner-next">${safe(stopEta || '目前無即時預估')}<small>到站預估以 TDX 回傳為準</small></p>`; }).join('')}
+          ${recommendation.routes.map(code => { const row=routeRows.find(item=>item.route.code===code); const stopEta=recommendation.etas?.[code]; if (!row) return ''; const directionIndex=routeDirectionMap[code]?.[selectedDirection]??0; const selectedStop={name:recommendation.name,stop_uid:recommendation.stop_uids_by_route?.[code]}; const dep=getDeparture(row.route,directionIndex,new Date(),selectedStop); const hasLive=stopEta && !String(stopEta).startsWith('目前無即時') && !String(stopEta).startsWith('今日末班'); if (hasLive) return `<p class="planner-next is-live-arrival"><strong>${safe(code)} 即時</strong>｜${safe(stopEta)} 到達${safe(recommendation.name)}站<small>即時到站預估；最後更新 ${safe(plannerData.updated_at || '時間未提供')}</small></p>`; if (dep.ended && dep.next) return `<p class="planner-next">今日末班已過，${dep.tomorrow ? '明日' : `下一行駛日 ${safe(dep.nextDayLabel)}`}首班 ${safe(dep.next.slice(0,5))} 發車（自${safe(dep.origin)}）<small>首班時間依 TDX 班表資料；請確認當日行駛日。</small></p>`; if (dep.next) return `<p class="planner-next">${safe(code)} 下一班 ${dep.tomorrow ? '明日 ' : ''}${dep.wait} 分鐘後（${safe(dep.next.slice(0,5))}）自${safe(dep.origin)}發車${dep.arrival ? `，表定 ${safe(dep.arrival.time)} 到達${safe(recommendation.name)}站（自發車約 ${dep.arrival.minutes} 分鐘）` : ''}<small>${dep.arrival ? '表定到站時間依 TDX 班表；非即時定位。' : '班表有起站發車時間，但未提供此站表定到站時間，故不推估到站。'}${dep.first ? ` 首班 ${safe(dep.first.slice(0,5))}／末班 ${safe(dep.last.slice(0,5))}；` : ''}行駛日：${safe(dep.service)}</small></p>`; if (dep.ended) return `<p class="planner-next">今日末班已過${dep.first ? `，明日首班 ${safe(dep.first.slice(0,5))} 發車` : ''}<small>請確認明日行駛日及官方班表。</small></p>`; return `<p class="planner-next is-no-service">${safe(code)} 目前無即時到站預估，時刻表也尚未取得可用班次。<small><a href="${safe(row.route.url)}" target="_blank" rel="noopener noreferrer">查看官方時刻表 ↗</a></small></p>`; }).join('')}
           ${recommendation.alternative ? `<p class="planner-alternative">備選站點：${safe(recommendation.alternative.name)}（直線距離約 ${recommendation.alternative.distance_m} 公尺；主要差異為距離及可搭路線）。</p>` : '<p class="planner-alternative">目前沒有第二個具核實座標的備選站點。</p>'}
           <div class="planner-map-actions"><a class="button button-outline" href="${mapsSearch(recommendation.position)}" target="_blank" rel="noopener noreferrer">看站牌位置 ↗</a><a class="button button-primary" href="${walkingMap(selectedDirection==='outbound'?recommendation.position:farmPosition,selectedDirection==='outbound'?farmPosition:recommendation.position)}" target="_blank" rel="noopener noreferrer">${selectedDirection==='outbound'?'站牌 → 草莓園步行導航':'草莓園 → 站牌步行導航'} ↗</a></div>
           <p class="planner-recommendation-reason">${safe(recommendation.reason)} ${safe(confidenceNote)}</p>` : `<h3>暫無可計算的推薦站</h3><p>${farmPosition ? 'TDX 目前未提供帶座標的候選站牌，無法計算距離與步行導航。' : '此園區尚缺座標，無法計算距離與步行導航。'}</p><p class="planner-honesty">目前環境無 TDX 認證時，顯示專案既有重點站名作備援；不會推測站牌座標或距離。</p><a class="button button-outline" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${farmName} 苗栗大湖`)}" target="_blank" rel="noopener noreferrer">搜尋草莓園位置 ↗</a>`;
@@ -133,6 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderPlanner();
     }));
     refreshButton.addEventListener('click', () => loadPlanner(true));
+    window.setInterval(() => { if (plannerData) renderPlanner(); }, 60_000);
     const urlFarm = new URLSearchParams(location.search).get('farm');
     if (urlFarm && farmButtons.some(button => button.dataset.farmId === urlFarm)) selectedFarm = urlFarm;
     loadPlanner();
