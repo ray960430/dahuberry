@@ -19,15 +19,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const originButtons = [...planner.querySelectorAll('[data-origin-choice]')];
     const destinationButtons = [...planner.querySelectorAll('[data-return-destination]')];
     const locationButton = planner.querySelector('#planner-use-location');
+    const returnLocationButton = planner.querySelector('#planner-return-use-location');
     const locationStatus = planner.querySelector('#planner-location-status');
+    const returnLocationStatus = planner.querySelector('#planner-return-location-status');
+    const otherDestinationInput = planner.querySelector('#planner-other-destination');
+    const otherDestinationWrap = planner.querySelector('#planner-other-destination-wrap');
     let plannerData = null;
     let selectedFarm = farmButtons[0]?.dataset.farmId;
     let selectedDirection = 'outbound';
     let selectedOrigin = 'miaoli';
-    let selectedReturnDestination = null;
+    let selectedReturnDestination = 'miaoli';
     let currentPosition = null;
     let currentAccuracy = null;
-    let locationError = '';
+    let returnLocationPosition = null;
     const routeLabels = {
       '5656': ['往大湖（苗栗 → 大湖）', '往苗栗（大湖 → 苗栗）'],
       '5656A': ['往大湖（苗栗 → 大湖）', '往苗栗（大湖 → 苗栗）'],
@@ -54,7 +58,8 @@ document.addEventListener('DOMContentLoaded', () => {
       : '';
     const mapsSearch = position => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${position.lat},${position.lon}`)}`;
     const walkingMap = (origin, destination) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${origin.lat},${origin.lon}`)}&destination=${encodeURIComponent(`${destination.lat},${destination.lon}`)}&travelmode=walking`;
-    const transitMap = (origin, destination) => `https://www.google.com/maps/dir/?api=1${origin ? `&origin=${encodeURIComponent(`${origin.lat},${origin.lon}`)}` : ''}&destination=${encodeURIComponent(`${destination.lat},${destination.lon}`)}&travelmode=transit`;
+    const mapPlace = value => typeof value === 'string' ? value : `${value.lat},${value.lon}`;
+    const transitMap = (origin, destination) => `https://www.google.com/maps/dir/?api=1${origin ? `&origin=${encodeURIComponent(mapPlace(origin))}` : ''}&destination=${encodeURIComponent(mapPlace(destination))}&travelmode=transit`;
     function distanceMeters(a, b) {
       const radians = value => value * Math.PI / 180;
       const dLat = radians(b.lat-a.lat), dLon = radians(b.lon-a.lon);
@@ -95,13 +100,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (prediction.next) return `下一班 ${prediction.wait} 分鐘後（${prediction.next.slice(0,5)}）自${prediction.origin}發車；此站表定到站時間未提供。`;
       return '目前無即時預估或可用班次，請查看官方時刻表。';
     }
-    function locationRecommendation() {
-      if (!currentPosition || !plannerData) return null;
+    function locationRecommendation(mode = selectedDirection, position = currentPosition) {
+      if (!position || !plannerData) return null;
       const candidates = [];
       for (const route of plannerData.routes || []) {
-        const directionIndex = routeDirectionMap[route.code]?.outbound ?? 0;
+        const directionIndex = routeDirectionMap[route.code]?.[mode] ?? 0;
         for (const stop of route.directions?.[directionIndex] || []) {
-          if (stop.position && stop.source !== 'route_catalog') candidates.push({route,directionIndex,stop,distance:distanceMeters(currentPosition,stop.position)});
+          if (stop.position && stop.source !== 'route_catalog') candidates.push({route,directionIndex,stop,distance:distanceMeters(position,stop.position)});
         }
       }
       candidates.sort((a,b)=>a.distance-b.distance);
@@ -144,10 +149,145 @@ document.addEventListener('DOMContentLoaded', () => {
           arrival = {time: stop.arrival_time.slice(0,5), minutes: travelMinutes};
         }
       }
-      return {origin, first:departures[0]?.time, last:departures.at(-1)?.time, next:next?.time, arrival,
+      return {origin, first:departures[0]?.time, last:departures.at(-1)?.time, next:next?.time, nextTrip:next, arrival,
         wait: next ? (dayOffset ? dayOffset*1440 - minutesNow + minuteOf(next.time) : minuteOf(next.time) - minutesNow) : null,
         ended:departures.length > 0 && !todayNext, missing:!departures.length, tomorrow, nextDayLabel,
         dayType, service:fromStatic?.service_days || (fromApi?.[dayType]?.length ? '依 TDX 班表行駛日' : '官方班表尚待核實')};
+    }
+
+    function matchTripStop(route,directionIndex,tripStop,targetStop) {
+      if (!tripStop || !targetStop) return false;
+      if (targetStop.stop_uid && tripStop.stop_uid === targetStop.stop_uid) return true;
+      const nameA=String(tripStop.station||'').replace(/站$/,'').trim(), nameB=String(targetStop.name||'').replace(/站$/,'').trim();
+      if (nameA && nameA===nameB) return true;
+      const routeStopByTripUid=(route.directions?.[directionIndex]||[]).find(stop=>tripStop.stop_uid&&stop.stop_uid===tripStop.stop_uid);
+      return Boolean(routeStopByTripUid?.position&&targetStop.position&&distanceMeters(routeStopByTripUid.position,targetStop.position)<=150);
+    }
+
+    function scheduledLeg(route,directionIndex,fromStop,toStop,now=new Date()) {
+      return scheduledLegOptions(route,directionIndex,fromStop,toStop,now)[0] || null;
+    }
+
+    function scheduledLegOptions(route,directionIndex,fromStop,toStop,now=new Date()) {
+      if (!route||!fromStop||!toStop) return [];
+      const schedule=route.schedule?.[directionIndex];
+      if (!schedule) return [];
+      const clock=taipeiClock(now),currentMinute=Number(clock.hour)*60+Number(clock.minute);
+      const absolute=value=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
+      const options=[];
+      for(let offset=0;offset<=7;offset++) {
+        const future=taipeiClock(new Date(now.getTime()+offset*86400000));
+        const dayType=['Sat','Sun'].includes(future.weekday)?'holiday':'weekday';
+        for(const trip of schedule[dayType]||[]) {
+          const stops=(trip.stops||[]).slice().sort((a,b)=>a.sequence-b.sequence);
+          const fromIndex=stops.findIndex(item=>matchTripStop(route,directionIndex,item,fromStop));
+          const toIndex=stops.findIndex((item,index)=>index>fromIndex&&matchTripStop(route,directionIndex,item,toStop));
+          if(fromIndex<0||toIndex<0) continue;
+          const board=stops[fromIndex],alight=stops[toIndex];
+          const departureTime=board.departure_time||board.arrival_time;
+          const arrivalTime=alight.arrival_time||alight.departure_time;
+          if(!departureTime||!arrivalTime||!/^[0-2]\d:[0-5]\d/.test(departureTime)||!/^[0-2]\d:[0-5]\d/.test(arrivalTime)) continue;
+          const departureAbs=offset*1440+absolute(departureTime), nowAbs=currentMinute;
+          if(departureAbs<nowAbs) continue;
+          let arrivalAbs=offset*1440+absolute(arrivalTime);
+          if(arrivalAbs<departureAbs) arrivalAbs+=1440;
+          options.push({route:route.code,direction:directionIndex,departure:departureTime.slice(0,5),departureAbs,
+            arrival:arrivalTime.slice(0,5),arrivalAbs,minutes:arrivalAbs-nowAbs,rideMinutes:arrivalAbs-departureAbs,
+            origin:fromStop.name,arrivalStop:toStop.name,trip});
+        }
+      }
+      return options.sort((a,b)=>a.arrivalAbs-b.arrivalAbs);
+    }
+
+    function pastScheduledLegExists(route,directionIndex,fromStop,toStop,now=new Date()) {
+      if(!route||!fromStop||!toStop) return false;
+      const clock=taipeiClock(now),nowMinute=Number(clock.hour)*60+Number(clock.minute);
+      const dayType=['Sat','Sun'].includes(clock.weekday)?'holiday':'weekday';
+      return (route.schedule?.[directionIndex]?.[dayType]||[]).some(trip=>{
+        const stops=(trip.stops||[]).slice().sort((a,b)=>a.sequence-b.sequence);
+        const fromIndex=stops.findIndex(item=>matchTripStop(route,directionIndex,item,fromStop));
+        const toIndex=stops.findIndex((item,index)=>index>fromIndex&&matchTripStop(route,directionIndex,item,toStop));
+        if(fromIndex<0||toIndex<0) return false;
+        const time=stops[fromIndex].departure_time||stops[fromIndex].arrival_time;
+        return Boolean(time&&Number(time.slice(0,2))*60+Number(time.slice(3,5))<nowMinute);
+      });
+    }
+
+    function transferComparison(direct,alternative,now=new Date()) {
+      if (!alternative) return null;
+      if (alternative.first&&alternative.second) {
+        if (direct&&Number.isFinite(direct.minutes)&&alternative.minutes>=direct.minutes) return null;
+        const saved=direct&&Number.isFinite(direct.minutes)?direct.minutes-alternative.minutes:null;
+        return {kind:'timed',direct,alternative,saved,now};
+      }
+      return alternative.routeLevel ? {kind:'route',alternative,now} : null;
+    }
+
+    function renderTransferReminder(result) {
+      if (!result) return '';
+      const alt=result.alternative;
+      if (result.kind==='timed') return `<aside class="planner-transfer-reminder"><strong>轉乘提醒</strong><p>${result.direct?.ended?'直達今日末班已過；':result.direct?`直達下一班 ${safe(result.direct.departure)} 發車；`:''}改搭 ${safe(alt.first.route)} ${safe(alt.first.departure)}，在<strong>${safe(alt.hub)}</strong>轉乘 ${safe(alt.second.route)} ${safe(alt.second.departure)}，預計 ${safe(alt.second.arrival)} 抵達${Number.isFinite(result.saved)?`（${safe(result.saved)} 分鐘較早）`:''}。</p><small>轉乘預留至少 15 分鐘；時間依 TDX 班表計算，非即時定位。</small></aside>`;
+      return `<aside class="planner-transfer-reminder"><strong>轉乘提醒</strong><p>${safe(alt.routeLevel)}</p><small>目前班表資料不足，未比較或推估發車、抵達時間；請核對轉乘銜接。</small></aside>`;
+    }
+
+    function closestStop(route,directionIndex,position) {
+      if(!position) return null;
+      return (route?.directions?.[directionIndex]||[]).filter(stop=>stop.position&&stop.source!=='route_catalog')
+        .map(stop=>({stop,distance:distanceMeters(position,stop.position)})).sort((a,b)=>a.distance-b.distance)[0]?.stop||null;
+    }
+
+    function buildTransferAdvice(recommendation,sourcePosition,targetPosition,now=new Date()) {
+      if(!recommendation||!sourcePosition||!targetPosition) return null;
+      const direct=[];
+      for(const route of plannerData.routes||[]) {
+        const directionIndex=routeDirectionMap[route.code]?.[selectedDirection]??0;
+        const from=closestStop(route,directionIndex,sourcePosition),to=closestStop(route,directionIndex,targetPosition);
+        if(!from||!to||distanceMeters(from.position,sourcePosition)>250||distanceMeters(to.position,targetPosition)>250) continue;
+        direct.push(...scheduledLegOptions(route,directionIndex,from,to,now));
+      }
+      const bestDirect=direct.sort((a,b)=>a.minutes-b.minutes)[0]||null;
+      let pairs=[];
+      if(selectedDirection==='outbound'&&selectedOrigin==='hsr') pairs=[['101B',0,'5656',0,/汶水|雪霸/]];
+      if(selectedDirection==='outbound'&&selectedOrigin==='location') {
+        const candidate=locationRecommendation('outbound',currentPosition);
+        if(candidate&&['5655','5663','5661'].includes(candidate.route.code)) pairs=[[candidate.route.code,candidate.directionIndex,'5656',0,/大湖/]];
+      }
+      if(selectedDirection==='return'&&selectedReturnDestination==='hsr') pairs=[['5656',1,'101B',1,/汶水|雪霸/],['5656A',1,'101B',1,/汶水|雪霸/]];
+      if(selectedDirection==='return'&&selectedReturnDestination==='miaoli') pairs=[['5655',1,'5656',1,/大湖/],['5663',1,'5656',1,/大湖/],['5661',1,'5656',1,/大湖/]];
+      let bestTransfer=null,routeFallback=null;
+      for(const [firstCode,firstDir,secondCode,secondDir,hubPattern] of pairs) {
+        const firstRoute=plannerData.routes.find(route=>route.code===firstCode),secondRoute=plannerData.routes.find(route=>route.code===secondCode);
+        const from=closestStop(firstRoute,firstDir,sourcePosition),to=closestStop(secondRoute,secondDir,targetPosition);
+        if(!from||!to||distanceMeters(from.position,sourcePosition)>250||distanceMeters(to.position,targetPosition)>250) continue;
+        const firstHubs=(firstRoute?.directions?.[firstDir]||[]).filter(stop=>hubPattern.test(stop.name||''));
+        const secondHubs=(secondRoute?.directions?.[secondDir]||[]).filter(stop=>hubPattern.test(stop.name||''));
+        for(const hubA of firstHubs) for(const hubB of secondHubs) {
+          if(!hubA.position||!hubB.position||distanceMeters(hubA.position,hubB.position)>250) continue;
+          const firstLegs=scheduledLegOptions(firstRoute,firstDir,from,hubA,now);
+          for(const first of firstLegs) {
+            const transferNow=new Date(now.getTime()+(first.minutes+15)*60_000);
+            const secondLegs=scheduledLegOptions(secondRoute,secondDir,hubB,to,transferNow);
+            const second=secondLegs[0];
+            if(!second) continue;
+            const alternative={first,second,hub:hubA.name,minutes:first.minutes+15+second.minutes};
+            if(!bestTransfer||alternative.minutes<bestTransfer.minutes) bestTransfer=alternative;
+          }
+        }
+        if(!routeFallback) {
+          const hasFrom=Boolean(from),hasHub=firstHubs.length>0&&secondHubs.length>0,hasTo=Boolean(to);
+          if(hasFrom&&hasHub&&hasTo) routeFallback={routeLevel:`可考慮搭 ${firstCode}，在${firstHubs[0].name}轉乘 ${secondCode}；目前資料不足以比較抵達時間。`};
+        }
+      }
+      if(!bestTransfer&&routeFallback) bestTransfer=routeFallback;
+      if(!bestDirect&&bestTransfer&&!bestTransfer.routeLevel) {
+        const ended=(plannerData.routes||[]).some(route=>{
+          const directionIndex=routeDirectionMap[route.code]?.[selectedDirection]??0;
+          const from=closestStop(route,directionIndex,sourcePosition),to=closestStop(route,directionIndex,targetPosition);
+          return from&&to&&distanceMeters(from.position,sourcePosition)<=250&&distanceMeters(to.position,targetPosition)<=250&&pastScheduledLegExists(route,directionIndex,from,to,now);
+        });
+        if(ended) bestDirect={ended:true};
+      }
+      return transferComparison(bestDirect,bestTransfer,now);
     }
 
     function renderPlanner() {
@@ -171,13 +311,22 @@ document.addEventListener('DOMContentLoaded', () => {
       const relatedRows = routeRows.filter(({route}) => relatedCodes.has(route.code));
       const farmPosition = farmData?.position;
       const confidenceNote = farmCoordinateNote(farmData);
-      const localCandidate = selectedOrigin === 'location' ? locationRecommendation() : null;
+      const localCandidate = selectedOrigin === 'location' ? locationRecommendation('outbound',currentPosition) : null;
+      const returnLocalCandidate = returnLocationPosition ? locationRecommendation('return',returnLocationPosition) : null;
+      const returnTarget = selectedReturnDestination === 'other'
+        ? (otherDestinationInput?.value.trim() || null)
+        : (selectedReturnDestination ? stationPosition(selectedReturnDestination) : null);
       const selectedStartPosition = selectedDirection === 'outbound'
         ? (selectedOrigin === 'location' ? currentPosition : stationPosition(selectedOrigin))
-        : (selectedReturnDestination ? stationPosition(selectedReturnDestination) : null);
-      const transitDestination = selectedDirection === 'outbound' ? farmPosition : stationPosition(selectedReturnDestination);
+        : returnTarget;
+      const transitDestination = selectedDirection === 'outbound' ? farmPosition : returnTarget;
       const transitHref = selectedStartPosition && transitDestination
         ? (selectedDirection === 'outbound' ? transitMap(selectedStartPosition,transitDestination) : transitMap(farmPosition,transitDestination)) : null;
+      const itineraryStart = selectedDirection==='outbound'
+        ? (localCandidate?.stop.position || selectedStartPosition)
+        : (returnLocalCandidate?.stop.position || recommendation?.position);
+      const itineraryEnd = selectedDirection==='outbound' ? farmPosition : (returnTarget&&typeof returnTarget==='object'?returnTarget:null);
+      const transferMarkup = renderTransferReminder(buildTransferAdvice(recommendation,itineraryStart,itineraryEnd));
       let stepsMarkup = '';
       if (recommendation && selectedDirection === 'outbound') {
         if (selectedOrigin === 'location' && localCandidate) {
@@ -197,22 +346,33 @@ document.addEventListener('DOMContentLoaded', () => {
           stepsMarkup = `<div class="planner-steps"><h4>從苗栗火車站出發</h4><ol><li>在苗栗火車站轉搭 5656 往大湖；若當日有行駛合適班次，也可搭 5656A。5656：${safe(departureAtStop(route,0,originStop))} 5656A：${safe(departureAtStop(routeA,0,originStopA))}</li><li>搭到<strong>${safe(recommendation.name)}</strong>下車，再前往園區，${safe(recommendation.distance_label)}（直線距離，不等同步行距離）。</li></ol></div>`;
         }
       } else if (recommendation && selectedDirection === 'return' && selectedReturnDestination) {
-        const baseCode = ['5656','5656A'].find(code=>recommendation.routes.includes(code)) || recommendation.routes[0];
+        const throughCode = ['5656','5656A'].find(code=>recommendation.routes.includes(code));
+        const branchCode = ['5655','5663','5661'].find(code=>recommendation.routes.includes(code));
+        const baseCode = throughCode || branchCode || recommendation.routes[0];
         const baseRoute = plannerData.routes.find(route=>route.code===baseCode);
-        const baseDirection = routeDirectionMap[baseCode]?.return ?? 1;
-        const baseStop = routeStop(baseCode,baseDirection,stop=>stop.stop_uid && recommendation.stop_uids_by_route?.[baseCode]===stop.stop_uid) || routeStop(baseCode,baseDirection,stop=>stop.name===recommendation.name);
+        const baseDirection = throughCode ? (routeDirectionMap[baseCode]?.return ?? 1) : branchCode ? (routeDirectionMap[baseCode]?.outbound ?? 1) : (routeDirectionMap[baseCode]?.return ?? 1);
+        const baseStop = closestStop(baseRoute,baseDirection,recommendation.position) || routeStop(baseCode,baseDirection,stop=>stop.name===recommendation.name);
         const firstLeg = departureAtStop(baseRoute,baseDirection,baseStop);
-        if (selectedReturnDestination === 'hsr') {
+        const lakeRoute = plannerData.routes.find(route=>route.code==='5656');
+        const lakeStop = routeStop('5656',1,stop=>/大湖/.test(stop.name));
+        const lakeToHome = departureAtStop(lakeRoute,1,lakeStop);
+        const locationStep = returnLocalCandidate ? `<li>依目前位置最近的離開大湖方向站牌是<strong>${safe(returnLocalCandidate.stop.name)}</strong>，直線距離約 ${returnLocalCandidate.distance} 公尺；${safe(returnLocalCandidate.route.code)} 班次：${safe(departureAtStop(returnLocalCandidate.route,returnLocalCandidate.directionIndex,returnLocalCandidate.stop))}${currentAccuracy > 500 ? '位置精度較低，結果僅供參考。' : ''}</li>` : '';
+        const firstReturnStep = throughCode
+          ? `<li>由草莓園前往<strong>${safe(recommendation.name)}</strong>搭 ${safe(baseCode)} 往苗栗方向。${safe(firstLeg)}${safe(recommendation.distance_label)}（直線距離）。</li>`
+          : `<li>由草莓園前往<strong>${safe(recommendation.name)}</strong>搭 ${safe(baseCode)} 往大湖方向。${safe(firstLeg)}${safe(recommendation.distance_label)}（直線距離）。</li><li>到大湖站轉乘 5656 往苗栗；前往高鐵站時，在汶水下車。${safe(lakeToHome)}</li>`;
+        if (selectedReturnDestination === 'other') stepsMarkup = `<div class="planner-steps"><h4>先搭公車離開大湖，再接續前往其他目的地</h4><ol>${locationStep}${firstReturnStep}<li>抵達苗栗站後接續鐵路；或到汶水轉乘 101B 前往高鐵苗栗站。接下來使用 Google 地圖大眾運輸導航前往「${safe(otherDestinationInput?.value.trim() || '你輸入的目的地')}」。</li></ol></div>`;
+        else if (selectedReturnDestination === 'hsr') {
           const hsrRoute = plannerData.routes.find(route=>route.code==='101B');
           const hsrStop = routeStop('101B',1,stop=>/汶水|雪霸/.test(stop.name));
-          stepsMarkup = `<div class="planner-steps"><h4>從草莓園返回高鐵苗栗站</h4><ol><li>先由園區前往<strong>${safe(recommendation.name)}</strong>上車；園區至站牌標示${safe(recommendation.distance_label)}（直線距離）。</li><li>搭乘 ${safe(baseCode)} 往大湖方向外出至汶水轉乘。${safe(firstLeg)}</li><li>在汶水轉乘 101B 往高鐵苗栗站。${safe(departureAtStop(hsrRoute,1,hsrStop))}</li></ol></div>`;
-        } else stepsMarkup = `<div class="planner-steps"><h4>從草莓園返回苗栗火車站</h4><ol><li>先由園區前往<strong>${safe(recommendation.name)}</strong>上車；園區至站牌標示${safe(recommendation.distance_label)}（直線距離）。</li><li>搭乘 ${safe(baseCode)} 往苗栗方向。${safe(firstLeg)}</li><li>抵達苗栗火車站後轉乘鐵路。</li></ol></div>`;
+          stepsMarkup = `<div class="planner-steps"><h4>從草莓園返回高鐵苗栗站</h4><ol>${locationStep}${firstReturnStep}<li>在汶水轉乘 101B 往高鐵苗栗站。${safe(departureAtStop(hsrRoute,1,hsrStop))}</li></ol></div>`;
+        } else stepsMarkup = `<div class="planner-steps"><h4>從草莓園返回苗栗火車站</h4><ol>${locationStep}${firstReturnStep}<li>抵達苗栗火車站後轉乘鐵路。</li></ol></div>`;
       }
       const recommendationContent = recommendation ? `<h3>${safe(recommendation.name)}</h3><p>${safe(recommendation.distance_label)}｜經過路線：${recommendation.routes.map(safe).join('、')}</p>
           <div class="planner-answer-routes">${recommendation.routes.map(code => { const row = routeRows.find(item => item.route.code === code); return row ? `<span class="route-chip"><strong>${safe(code)}</strong> ${routeTypeLabel(row.route,row.stops)}</span>` : ''; }).join('')}</div>
           ${recommendation.routes.map(code => { const row=routeRows.find(item=>item.route.code===code); const stopEta=recommendation.etas?.[code]; if (!row) return ''; const directionIndex=routeDirectionMap[code]?.[selectedDirection]??0; const selectedStop={name:recommendation.name,stop_uid:recommendation.stop_uids_by_route?.[code]}; const dep=getDeparture(row.route,directionIndex,new Date(),selectedStop); const hasLive=stopEta && !String(stopEta).startsWith('目前無即時') && !String(stopEta).startsWith('今日末班'); if (hasLive) return `<p class="planner-next is-live-arrival"><strong>${safe(code)} 即時</strong>｜${safe(stopEta)} 到達${safe(recommendation.name)}站<small>即時到站預估；最後更新 ${safe(plannerData.updated_at || '時間未提供')}</small></p>`; if (dep.ended && dep.next) return `<p class="planner-next">今日末班已過，${dep.tomorrow ? '明日' : `下一行駛日 ${safe(dep.nextDayLabel)}`}首班 ${safe(dep.next.slice(0,5))} 發車（自${safe(dep.origin)}）<small>首班時間依 TDX 班表資料；請確認當日行駛日。</small></p>`; if (dep.next) return `<p class="planner-next">${safe(code)} 下一班 ${dep.tomorrow ? '明日 ' : ''}${dep.wait} 分鐘後（${safe(dep.next.slice(0,5))}）自${safe(dep.origin)}發車${dep.arrival ? `，表定 ${safe(dep.arrival.time)} 到達${safe(recommendation.name)}站（自發車約 ${dep.arrival.minutes} 分鐘）` : ''}<small>${dep.arrival ? '表定到站時間依 TDX 班表；非即時定位。' : '班表有起站發車時間，但未提供此站表定到站時間，故不推估到站。'}${dep.first ? ` 首班 ${safe(dep.first.slice(0,5))}／末班 ${safe(dep.last.slice(0,5))}；` : ''}行駛日：${safe(dep.service)}</small></p>`; if (dep.ended) return `<p class="planner-next">今日末班已過${dep.first ? `，明日首班 ${safe(dep.first.slice(0,5))} 發車` : ''}<small>請確認明日行駛日及官方班表。</small></p>`; return `<p class="planner-next is-no-service">${safe(code)} 目前無即時到站預估，時刻表也尚未取得可用班次。<small><a href="${safe(row.route.url)}" target="_blank" rel="noopener noreferrer">查看官方時刻表 ↗</a></small></p>`; }).join('')}
           ${recommendation.alternative ? `<p class="planner-alternative">備選站點：${safe(recommendation.alternative.name)}（直線距離約 ${recommendation.alternative.distance_m} 公尺；主要差異為距離及可搭路線）。</p>` : '<p class="planner-alternative">目前沒有第二個具核實座標的備選站點。</p>'}
           ${stepsMarkup}
+          ${transferMarkup}
           <div class="planner-map-actions"><a class="button button-outline" href="${mapsSearch(recommendation.position)}" target="_blank" rel="noopener noreferrer">看站牌位置 ↗</a><a class="button button-outline" href="${walkingMap(selectedDirection==='outbound'?recommendation.position:farmPosition,selectedDirection==='outbound'?farmPosition:recommendation.position)}" target="_blank" rel="noopener noreferrer">${selectedDirection==='outbound'?'站牌 → 草莓園步行導航':'草莓園 → 站牌步行導航'} ↗</a>${transitHref ? `<a class="button button-primary" href="${transitHref}" target="_blank" rel="noopener noreferrer">地圖導航（大眾運輸）↗</a>` : ''}</div>
           <p class="planner-recommendation-reason">${safe(recommendation.reason)} ${safe(confidenceNote)}</p>` : `<h3>暫無可計算的推薦站</h3><p>${farmPosition ? 'TDX 目前未提供帶座標的候選站牌，無法計算距離與步行導航。' : '此園區尚缺座標，無法計算距離與步行導航。'}</p><p class="planner-honesty">目前環境無 TDX 認證時，顯示專案既有重點站名作備援；不會推測站牌座標或距離。</p><a class="button button-outline" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${farmName} 苗栗大湖`)}" target="_blank" rel="noopener noreferrer">搜尋草莓園位置 ↗</a>`;
       answer.innerHTML = `<div class="planner-answer-farm"><span>目前選擇</span><strong>${safe(farmName)}</strong><span>${selectedDirection === 'outbound' ? '去程交通建議' : '回程交通建議'}</span></div>
@@ -278,7 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
           button.disabled = false;
           return;
         }
-        navigator.geolocation.getCurrentPosition(position => {
+        try { navigator.geolocation.getCurrentPosition(position => {
           currentPosition = {lat:position.coords.latitude,lon:position.coords.longitude};
           currentAccuracy = Number(position.coords.accuracy) || null;
           if (!locationRecommendation()) {
@@ -295,7 +455,11 @@ document.addEventListener('DOMContentLoaded', () => {
           currentPosition = null;
           locationStatus.textContent = '無法取得位置，請改選出發點或使用地圖導航。';
           button.disabled = false;
-        }, {enableHighAccuracy:true,timeout:12_000,maximumAge:60_000});
+        }, {enableHighAccuracy:true,timeout:12_000,maximumAge:60_000}); } catch {
+          currentPosition = null;
+          locationStatus.textContent = '無法取得位置，請改選出發點或使用地圖導航。';
+          button.disabled = false;
+        }
         return;
       }
       selectedOrigin = choice;
@@ -307,8 +471,42 @@ document.addEventListener('DOMContentLoaded', () => {
     destinationButtons.forEach(button => button.addEventListener('click', () => {
       selectedReturnDestination = button.dataset.returnDestination;
       destinationButtons.forEach(item => { const active=item===button; item.classList.toggle('is-selected',active); item.setAttribute('aria-pressed',String(active)); });
+      if (otherDestinationWrap) otherDestinationWrap.hidden = selectedReturnDestination !== 'other';
       renderPlanner();
     }));
+    otherDestinationInput?.addEventListener('input', renderPlanner);
+    returnLocationButton?.addEventListener('click', () => {
+      returnLocationStatus.hidden = false;
+      returnLocationStatus.textContent = '正在取得位置…';
+      returnLocationButton.disabled = true;
+      if (!navigator.geolocation) {
+        returnLocationStatus.textContent = '無法取得位置，請選擇回程目的地或使用地圖導航。';
+        returnLocationButton.disabled = false;
+        return;
+      }
+      try { navigator.geolocation.getCurrentPosition(position => {
+        const candidatePosition = {lat:position.coords.latitude,lon:position.coords.longitude};
+        currentAccuracy = Number(position.coords.accuracy) || null;
+        const candidate = locationRecommendation('return',candidatePosition);
+        if (!candidate) {
+          returnLocationPosition = null;
+          returnLocationStatus.textContent = '目前沒有可用站牌座標，請選擇回程目的地或使用地圖導航。';
+        } else {
+          returnLocationPosition = candidatePosition;
+          returnLocationStatus.textContent = `已在瀏覽器端比對離開大湖方向站牌：${candidate.stop.name}，直線距離約 ${candidate.distance} 公尺。${currentAccuracy > 500 ? '位置精度較低，結果僅供參考。' : ''}`;
+          renderPlanner();
+        }
+        returnLocationButton.disabled = false;
+      }, () => {
+        returnLocationPosition = null;
+        returnLocationStatus.textContent = '無法取得位置，請選擇回程目的地或使用地圖導航。';
+        returnLocationButton.disabled = false;
+      }, {enableHighAccuracy:true,timeout:12_000,maximumAge:60_000}); } catch {
+        returnLocationPosition = null;
+        returnLocationStatus.textContent = '無法取得位置，請選擇回程目的地或使用地圖導航。';
+        returnLocationButton.disabled = false;
+      }
+    });
     refreshButton.addEventListener('click', () => loadPlanner(true));
     window.setInterval(() => { if (plannerData) renderPlanner(); }, 60_000);
     const urlFarm = new URLSearchParams(location.search).get('farm');
